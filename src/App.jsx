@@ -1,4 +1,24 @@
+import { useState } from 'react'
+
+const SECCIONES = [
+  { id: 'pausa', nombre: 'Pausa' },
+  { id: 'explorar', nombre: 'Explorar' },
+  { id: 'voces', nombre: 'Voces' },
+  { id: 'mi-camino', nombre: 'Mi camino' }
+]
+
+function Pantalla({ titulo, texto }) {
+  return (
+    <main style={{ flex: 1, padding: '24px 20px' }}>
+      <h2 style={{ color: 'var(--turquesa)', fontSize: '1.2rem' }}>{titulo}</h2>
+      <p style={{ marginTop: '8px' }}>{texto}</p>
+    </main>
+  )
+}
+
 export default function App() {
+  const [seccion, setSeccion] = useState('pausa')
+
   return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <header
@@ -16,14 +36,18 @@ export default function App() {
         </p>
       </header>
 
-      <main style={{ flex: 1, padding: '24px 20px' }}>
-        <p style={{ color: 'var(--turquesa)', fontWeight: 600 }}>
-          Este es tu momento de pausa
-        </p>
-        <p style={{ marginTop: '8px' }}>
-          Estamos preparando este espacio.
-        </p>
-      </main>
+      {seccion === 'pausa' && (
+        <Pantalla titulo="Pausa" texto="Este es tu momento de pausa." />
+      )}
+      {seccion === 'explorar' && (
+        <Pantalla titulo="Explorar" texto="Terapeutas, sesiones, cursos y talleres." />
+      )}
+      {seccion === 'voces' && (
+        <Pantalla titulo="Voces" texto="Videos de terapeutas, sin venta directa." />
+      )}
+      {seccion === 'mi-camino' && (
+        <Pantalla titulo="Mi camino" texto="Tu espacio como buscador o terapeuta." />
+      )}
 
       <nav
         style={{
@@ -31,16 +55,23 @@ export default function App() {
           justifyContent: 'space-around',
           background: 'var(--blanco)',
           borderTop: '1px solid var(--turquesa-suave)',
-          padding: '12px 8px calc(12px + env(safe-area-inset-bottom))',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-          color: 'var(--turquesa)'
+          padding: '12px 8px calc(12px + env(safe-area-inset-bottom))'
         }}
       >
-        <span>Pausa</span>
-        <span>Explorar</span>
-        <span>Voces</span>
-        <span>Mi camino</span>
+        {SECCIONES.map((s) => (
+          <button
+            key={s.id}
+            onClick={() => setSeccion(s.id)}
+            style={{
+              fontSize: '0.85rem',
+              fontWeight: seccion === s.id ? 700 : 500,
+              color: seccion === s.id ? 'var(--turquesa)' : 'var(--salvia)',
+              padding: '6px 10px'
+            }}
+          >
+            {s.nombre}
+          </button>
+        ))}
       </nav>
     </div>
   )
