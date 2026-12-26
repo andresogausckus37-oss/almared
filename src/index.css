@@ -1,0 +1,45 @@
+:root {
+  --turquesa: #0B5560;
+  --turquesa-suave: #BFE8E2;
+  --dorado: #C99A3C;
+  --crema: #FFF7EA;
+  --salvia: #9CAF88;
+  --salvia-suave: #E3EBDA;
+  --texto: #24312F;
+  --blanco: #FFFFFF;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 18px;
+}
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--crema);
+  color: var(--texto);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
