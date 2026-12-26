@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import Pausa from './paginas/Pausa.jsx'
+import Explorar from './paginas/Explorar.jsx'
+import Voces from './paginas/Voces.jsx'
+import MiCamino from './paginas/MiCamino.jsx'
 
 const SECCIONES = [
   { id: 'pausa', nombre: 'Pausa' },
@@ -6,15 +10,6 @@ const SECCIONES = [
   { id: 'voces', nombre: 'Voces' },
   { id: 'mi-camino', nombre: 'Mi camino' }
 ]
-
-function Pantalla({ titulo, texto }) {
-  return (
-    <main style={{ flex: 1, padding: '24px 20px' }}>
-      <h2 style={{ color: 'var(--turquesa)', fontSize: '1.2rem' }}>{titulo}</h2>
-      <p style={{ marginTop: '8px' }}>{texto}</p>
-    </main>
-  )
-}
 
 export default function App() {
   const [seccion, setSeccion] = useState('pausa')
@@ -36,18 +31,10 @@ export default function App() {
         </p>
       </header>
 
-      {seccion === 'pausa' && (
-        <Pantalla titulo="Pausa" texto="Este es tu momento de pausa." />
-      )}
-      {seccion === 'explorar' && (
-        <Pantalla titulo="Explorar" texto="Terapeutas, sesiones, cursos y talleres." />
-      )}
-      {seccion === 'voces' && (
-        <Pantalla titulo="Voces" texto="Videos de terapeutas, sin venta directa." />
-      )}
-      {seccion === 'mi-camino' && (
-        <Pantalla titulo="Mi camino" texto="Tu espacio como buscador o terapeuta." />
-      )}
+            {seccion === 'pausa' && <Pausa />}
+      {seccion === 'explorar' && <Explorar />}
+      {seccion === 'voces' && <Voces />}
+      {seccion === 'mi-camino' && <MiCamino />}
 
       <nav
         style={{
