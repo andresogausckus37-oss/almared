@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Moderacion from './Moderacion.jsx'
 
 const campo = {
   width: '100%',
@@ -75,6 +76,7 @@ export default function MiCamino() {
         <h2 style={{ color: 'var(--turquesa)', fontSize: '1.2rem' }}>Mi camino</h2>
         <p style={{ marginTop: '12px' }}>Hola, {usuario.nombre}.</p>
         <p style={{ marginTop: '4px' }}>{usuario.email}</p>
+                {usuario.esAdmin && <Moderacion />}
         <button
           onClick={salir}
           style={{
