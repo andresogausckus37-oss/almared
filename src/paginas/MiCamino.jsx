@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import Moderacion from './Moderacion.jsx'
-import PerfilTerapeuta from './PerfilTerapeuta.jsx
-  import MisSesiones from './MisSesiones.jsx'
-'
+import PerfilTerapeuta from './PerfilTerapeuta.jsx'
+import MisSesiones from './MisSesiones.jsx'
 
 const campo = {
   width: '100%',
