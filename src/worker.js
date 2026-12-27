@@ -1,4 +1,4 @@
-import { MongoClient } from 'mongodb'
+import { conBase } from './servidor/db.js'
 
 export default {
   async fetch(request, env) {
