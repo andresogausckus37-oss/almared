@@ -241,7 +241,7 @@ export default {
       try {
         const token = tokenDePedido(request)
         if (token) {
-          await conBase(env, (db) =>
+                    await conBase(env, async (db) =>
             db.collection('sesionesIngreso').deleteOne({
               tokenHuella: await huellaToken(token)
             })
