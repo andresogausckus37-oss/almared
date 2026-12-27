@@ -242,6 +242,15 @@ export default function Explorar() {
                 <strong>Medios de pago que acepta:</strong>{' '}
                 {t.mediosPago.map((m) => MEDIOS[m] || m).join(' · ')}
               </p>
+                            <p
+                style={{
+                  marginTop: '14px',
+                  color: 'var(--turquesa)',
+                  fontWeight: 600
+                }}
+              >
+                Ver perfil →
+              </p>
             </article>
           ))}
         </div>
