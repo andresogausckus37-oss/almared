@@ -21,13 +21,14 @@ async function iniciarSesion(db, usuarioId) {
   return token
 }
 
-function usuarioPublico(u) {
+function usuarioPublico(u, env) {
   return {
     id: u._id.toString(),
     nombre: u.nombre,
     email: u.email,
     genero: u.genero,
-    esTerapeuta: u.esTerapeuta
+    esTerapeuta: u.esTerapeuta,
+    esAdmin: Boolean(env && env.ADMIN_EMAIL && u.email === env.ADMIN_EMAIL)
   }
 }
 
@@ -213,7 +214,7 @@ export default {
         }
 
         return Response.json(
-          { ok: true, usuario: usuarioPublico(resultado.usuario) },
+          { ok: true, usuario: usuarioPublico(resultado.usuario, env) },
           { headers: { 'Set-Cookie': cookieSesion(resultado.token) } }
         )
       } catch (error) {
@@ -242,7 +243,7 @@ export default {
         }
 
         return Response.json(
-          { ok: true, usuario: usuarioPublico(resultado.usuario) },
+          { ok: true, usuario: usuarioPublico(resultado.usuario, env) },
           { headers: { 'Set-Cookie': cookieSesion(resultado.token) } }
         )
       } catch (error) {
@@ -266,7 +267,7 @@ export default {
 
         return Response.json({
           ok: true,
-          usuario: usuario ? usuarioPublico(usuario) : null
+          usuario: usuario ? usuarioPublico(usuario, env) : null
         })
       } catch (error) {
         return Response.json({ ok: false, error: error.message }, { status: 500 })
@@ -287,6 +288,75 @@ export default {
           { ok: true },
           { headers: { 'Set-Cookie': cookieSalir() } }
         )
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+        if (url.pathname === '/api/admin/pausa' && request.method === 'GET') {
+      try {
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario || usuario.email !== env.ADMIN_EMAIL) {
+            return { error: 'No autorizado', codigo: 403 }
+          }
+          const publicaciones = await db
+            .collection('publicacionesPausa')
+            .find({ estado: 'en-revision' })
+            .sort({ creadoEn: 1 })
+            .limit(100)
+            .toArray()
+          return { publicaciones }
+        })
+
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({
+          ok: true,
+          publicaciones: resultado.publicaciones.map((p) => ({
+            ...p,
+            _id: p._id.toString(),
+            autorId: p.autorId ? p.autorId.toString() : null
+          }))
+        })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname.startsWith('/api/admin/pausa/') && request.method === 'POST') {
+      try {
+        const partes = url.pathname.split('/')
+        const id = partes[4]
+        const accion = partes[5]
+        const estados = { aprobar: 'aprobada', rechazar: 'rechazada' }
+        if (!estados[accion]) {
+          return Response.json({ ok: false, error: 'Acción no válida' }, { status: 400 })
+        }
+
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario || usuario.email !== env.ADMIN_EMAIL) {
+            return { error: 'No autorizado', codigo: 403 }
+          }
+          await db.collection('publicacionesPausa').updateOne(
+            { _id: new ObjectId(id) },
+            { $set: { estado: estados[accion], moderadoEn: new Date() } }
+          )
+          return { ok: true }
+        })
+
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true })
       } catch (error) {
         return Response.json({ ok: false, error: error.message }, { status: 500 })
       }
