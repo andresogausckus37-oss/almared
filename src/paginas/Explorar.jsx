@@ -35,10 +35,111 @@ function modalidadTexto(t) {
   return `Online y presencial en ${t.ciudad}, ${t.provincia}`
 }
 
+function PerfilPublico({ id, volver }) {
+  const [terapeuta, setTerapeuta] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    fetch(`/api/terapeutas/${id}`)
+      .then((r) => r.json())
+      .then((datos) => {
+        if (datos.ok) setTerapeuta(datos.terapeuta)
+        else setError(datos.error)
+      })
+  }, [id])
+
+  async function alternarSeguir() {
+    setError('')
+    const respuesta = await fetch(`/api/terapeutas/${id}/seguir`, {
+      method: 'POST'
+    })
+    const datos = await respuesta.json()
+    if (!datos.ok) {
+      setError(datos.error)
+      return
+    }
+    setTerapeuta({ ...terapeuta, siguiendo: datos.siguiendo })
+  }
+
+  return (
+    <main style={{ flex: 1, padding: '24px 20px' }}>
+      <button
+        onClick={volver}
+        style={{ color: 'var(--turquesa)', fontWeight: 600, fontSize: '1rem' }}
+      >
+        ← Volver a Explorar
+      </button>
+
+      {error && <p style={{ marginTop: '20px', color: '#B3261E' }}>{error}</p>}
+      {!terapeuta && !error && <p style={{ marginTop: '20px' }}>Cargando…</p>}
+
+      {terapeuta && (
+        <article
+          style={{
+            background: 'var(--blanco)',
+            border: '1px solid var(--turquesa-suave)',
+            borderRadius: '14px',
+            padding: '20px',
+            marginTop: '20px'
+          }}
+        >
+          {terapeuta.destacado && (
+            <p
+              style={{
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                color: 'var(--dorado)',
+                marginBottom: '6px'
+              }}
+            >
+              Patrocinado
+            </p>
+          )}
+          <h2 style={{ color: 'var(--turquesa)', fontSize: '1.3rem' }}>
+            {terapeuta.nombrePublico}
+          </h2>
+          <p style={{ marginTop: '4px', fontWeight: 600 }}>
+            {terapeuta.disciplinas.map((d) => DISCIPLINAS[d] || d).join(' · ')}
+          </p>
+          <p style={{ marginTop: '12px' }}>{terapeuta.descripcion}</p>
+          <p style={{ marginTop: '14px' }}>{modalidadTexto(terapeuta)}</p>
+          <p style={{ marginTop: '6px' }}>
+            <strong>Medios de pago que acepta:</strong>{' '}
+            {terapeuta.mediosPago.map((m) => MEDIOS[m] || m).join(' · ')}
+          </p>
+
+          {terapeuta.esPropio ? (
+            <p style={{ marginTop: '18px', fontWeight: 600 }}>
+              Este es tu perfil.
+            </p>
+          ) : (
+            <button
+              onClick={alternarSeguir}
+              style={{
+                marginTop: '18px',
+                padding: '11px 22px',
+                borderRadius: '999px',
+                fontWeight: 600,
+                fontSize: '1rem',
+                background: terapeuta.siguiendo ? 'var(--blanco)' : 'var(--turquesa)',
+                color: terapeuta.siguiendo ? 'var(--turquesa)' : 'var(--crema)',
+                border: '1px solid var(--turquesa)'
+              }}
+            >
+              {terapeuta.siguiendo ? 'Siguiendo' : 'Seguir'}
+            </button>
+          )}
+        </article>
+      )}
+    </main>
+  )
+}
+
 export default function Explorar() {
   const [pestana, setPestana] = useState('terapeutas')
   const [terapeutas, setTerapeutas] = useState([])
   const [cargando, setCargando] = useState(true)
+    const [seleccionado, setSeleccionado] = useState(null)
 
   useEffect(() => {
     fetch('/api/terapeutas')
@@ -48,6 +149,12 @@ export default function Explorar() {
       })
       .finally(() => setCargando(false))
   }, [])
+
+    if (seleccionado) {
+    return (
+      <PerfilPublico id={seleccionado} volver={() => setSeleccionado(null)} />
+    )
+  }
 
   return (
     <main style={{ flex: 1, padding: '24px 20px' }}>
@@ -95,16 +202,18 @@ export default function Explorar() {
         <p style={{ marginTop: '24px' }}>Todavía no hay terapeutas.</p>
       )}
 
-      {pestana === 'terapeutas' && (
+            {pestana === 'terapeutas' && (
         <div style={{ display: 'grid', gap: '14px', marginTop: '20px' }}>
           {terapeutas.map((t) => (
             <article
               key={t.id}
+              onClick={() => setSeleccionado(t.id)}
               style={{
                 background: 'var(--blanco)',
                 border: '1px solid var(--turquesa-suave)',
                 borderRadius: '14px',
-                padding: '18px'
+                padding: '18px',
+                cursor: 'pointer'
               }}
             >
               {t.destacado && (
