@@ -600,6 +600,189 @@ export default {
       }
     }
 
+        if (url.pathname === '/api/sesiones' && request.method === 'POST') {
+      try {
+        const datos = await request.json()
+        const titulo = (datos.titulo || '').trim()
+        const descripcion = (datos.descripcion || '').trim()
+        const duracionMin = Number(datos.duracionMin)
+        const precio =
+          datos.precio === '' || datos.precio === null || datos.precio === undefined
+            ? null
+            : Number(datos.precio)
+        const moneda = datos.moneda === 'USD' ? 'USD' : 'ARS'
+        const modalidades = ['online', 'presencial', 'ambas']
+        const modalidad = modalidades.includes(datos.modalidad)
+          ? datos.modalidad
+          : 'online'
+
+        if (!titulo || titulo.length > 80) {
+          return Response.json(
+            { ok: false, error: 'El título debe tener entre 1 y 80 caracteres' },
+            { status: 400 }
+          )
+        }
+        if (!descripcion || descripcion.length > 800) {
+          return Response.json(
+            { ok: false, error: 'La descripción debe tener entre 1 y 800 caracteres' },
+            { status: 400 }
+          )
+        }
+        if (![30, 45, 60, 90, 120].includes(duracionMin)) {
+          return Response.json({ ok: false, error: 'Duración no válida' }, { status: 400 })
+        }
+        if (precio !== null && (!Number.isFinite(precio) || precio <= 0)) {
+          return Response.json({ ok: false, error: 'Precio no válido' }, { status: 400 })
+        }
+
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+          const terapeuta = await db
+            .collection('terapeutas')
+            .findOne({ usuarioId: usuario._id })
+          if (!terapeuta) {
+            return {
+              error: 'Primero completá tu perfil de terapeuta',
+              codigo: 400
+            }
+          }
+          if (!terapeuta.disciplinas.includes(datos.disciplina)) {
+            return {
+              error: 'La disciplina tiene que ser una de tu perfil',
+              codigo: 400
+            }
+          }
+          const sesion = {
+            terapeutaId: terapeuta._id,
+            usuarioId: usuario._id,
+            titulo,
+            descripcion,
+            disciplina: datos.disciplina,
+            duracionMin,
+            precio,
+            moneda,
+            modalidad,
+            estado: 'aprobado',
+            destacadoHasta: null,
+            creadoEn: new Date()
+          }
+          const insertada = await db.collection('sesiones').insertOne(sesion)
+          return { id: insertada.insertedId.toString() }
+        })
+
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true, id: resultado.id })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/sesiones' && request.method === 'GET') {
+      try {
+        const sesiones = await conBase(env, async (db) => {
+          const lista = await db
+            .collection('sesiones')
+            .find({ estado: 'aprobado' })
+            .sort({ destacadoHasta: -1, creadoEn: -1 })
+            .limit(100)
+            .toArray()
+          const ids = [...new Set(lista.map((s) => s.terapeutaId.toString()))]
+          const terapeutas = await db
+            .collection('terapeutas')
+            .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } })
+            .toArray()
+          const porId = Object.fromEntries(
+            terapeutas.map((t) => [t._id.toString(), t])
+          )
+          return lista.map((s) => ({
+            id: s._id.toString(),
+            titulo: s.titulo,
+            descripcion: s.descripcion,
+            disciplina: s.disciplina,
+            duracionMin: s.duracionMin,
+            precio: s.precio,
+            moneda: s.moneda,
+            modalidad: s.modalidad,
+            destacado: Boolean(
+              s.destacadoHasta && new Date(s.destacadoHasta) > new Date()
+            ),
+            terapeutaId: s.terapeutaId.toString(),
+            terapeutaNombre: porId[s.terapeutaId.toString()]
+              ? porId[s.terapeutaId.toString()].nombrePublico
+              : '',
+            mediosPago: porId[s.terapeutaId.toString()]
+              ? porId[s.terapeutaId.toString()].mediosPago
+              : []
+          }))
+        })
+        return Response.json({ ok: true, sesiones })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/sesiones/mias' && request.method === 'GET') {
+      try {
+        const sesiones = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return []
+          const lista = await db
+            .collection('sesiones')
+            .find({ usuarioId: usuario._id })
+            .sort({ creadoEn: -1 })
+            .toArray()
+          return lista.map((s) => ({
+            id: s._id.toString(),
+            titulo: s.titulo,
+            disciplina: s.disciplina,
+            duracionMin: s.duracionMin,
+            precio: s.precio,
+            moneda: s.moneda,
+            modalidad: s.modalidad
+          }))
+        })
+        return Response.json({ ok: true, sesiones })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (
+      url.pathname.startsWith('/api/sesiones/') &&
+      request.method === 'DELETE'
+    ) {
+      try {
+        const id = url.pathname.split('/')[3]
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+          const borrada = await db.collection('sesiones').deleteOne({
+            _id: new ObjectId(id),
+            usuarioId: usuario._id
+          })
+          if (borrada.deletedCount === 0) {
+            return { error: 'Sesión no encontrada', codigo: 404 }
+          }
+          return {}
+        })
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
     if (url.pathname.startsWith('/api/')) {
       return Response.json(
         { ok: false, error: 'Ruta no encontrada' },
