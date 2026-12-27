@@ -611,6 +611,10 @@ export default {
             ? null
             : Number(datos.precio)
         const moneda = datos.moneda === 'USD' ? 'USD' : 'ARS'
+                const tiposPrecio = ['fijo', 'desde', 'a-convenir']
+        const tipoPrecio = tiposPrecio.includes(datos.tipoPrecio)
+          ? datos.tipoPrecio
+          : 'fijo'
         const modalidades = ['online', 'presencial', 'ambas']
         const modalidad = modalidades.includes(datos.modalidad)
           ? datos.modalidad
@@ -631,7 +635,10 @@ export default {
         if (![30, 45, 60, 90, 120].includes(duracionMin)) {
           return Response.json({ ok: false, error: 'Duración no válida' }, { status: 400 })
         }
-        if (precio !== null && (!Number.isFinite(precio) || precio <= 0)) {
+                if (
+          tipoPrecio !== 'a-convenir' &&
+          (precio === null || !Number.isFinite(precio) || precio <= 0)
+        ) {
           return Response.json({ ok: false, error: 'Precio no válido' }, { status: 400 })
         }
 
@@ -660,7 +667,8 @@ export default {
             descripcion,
             disciplina: datos.disciplina,
             duracionMin,
-            precio,
+                        tipoPrecio,
+            precio: tipoPrecio === 'a-convenir' ? null : precio,
             moneda,
             modalidad,
                         estado: 'en-revision',
@@ -707,6 +715,7 @@ export default {
             disciplina: s.disciplina,
             duracionMin: s.duracionMin,
             precio: s.precio,
+                        tipoPrecio: s.tipoPrecio || 'fijo',
             moneda: s.moneda,
             modalidad: s.modalidad,
             destacado: Boolean(
@@ -743,6 +752,7 @@ export default {
             disciplina: s.disciplina,
             duracionMin: s.duracionMin,
             precio: s.precio,
+                        tipoPrecio: s.tipoPrecio || 'fijo',
             moneda: s.moneda,
             modalidad: s.modalidad,
                         estado: s.estado
@@ -812,6 +822,7 @@ export default {
               disciplina: s.disciplina,
               duracionMin: s.duracionMin,
               precio: s.precio,
+                            tipoPrecio: s.tipoPrecio || 'fijo',
               moneda: s.moneda,
               modalidad: s.modalidad,
               terapeutaNombre: porId[s.terapeutaId.toString()] || ''
