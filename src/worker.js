@@ -163,31 +163,7 @@ export default {
       } catch (error) {
         return Response.json({ ok: false, error: error.message }, { status: 500 })
       }
-    }
-
-        const publicacion = {
-          autorId: null,
-          autorNombre: 'AlmaRed',
-          tipo: datos.tipo,
-          plantilla: datos.plantilla,
-          texto,
-          estado: 'aprobada',
-          fecha: new Date().toISOString().slice(0, 10),
-          creadoEn: new Date()
-        }
-
-        await conBase(env, (db) =>
-          db.collection('publicacionesPausa').insertOne(publicacion)
-        )
-
-        return Response.json({ ok: true })
-      } catch (error) {
-        return Response.json(
-          { ok: false, error: error.message },
-          { status: 500 }
-        )
-      }
-    }
+    }    
 
         if (url.pathname === '/api/cuentas/registro' && request.method === 'POST') {
       try {
