@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import Moderacion from './Moderacion.jsx'
-import PerfilTerapeuta from './PerfilTerapeuta.jsx'
+import PerfilTerapeuta from './PerfilTerapeuta.jsx
+  import MisSesiones from './MisSesiones.jsx'
+'
 
 const campo = {
   width: '100%',
@@ -78,6 +80,7 @@ export default function MiCamino() {
         <p style={{ marginTop: '12px' }}>Hola, {usuario.nombre}.</p>
         <p style={{ marginTop: '4px' }}>{usuario.email}</p>
                 <PerfilTerapeuta />
+                <MisSesiones />
                 {usuario.esAdmin && <Moderacion />}
         <button
           onClick={salir}
