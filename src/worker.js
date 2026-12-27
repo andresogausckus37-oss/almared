@@ -362,6 +362,151 @@ export default {
       }
     }
 
+        if (url.pathname === '/api/terapeutas/mi-perfil' && request.method === 'GET') {
+      try {
+        const perfil = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return null
+          return db.collection('terapeutas').findOne({ usuarioId: usuario._id })
+        })
+        return Response.json({
+          ok: true,
+          perfil: perfil
+            ? { ...perfil, _id: perfil._id.toString(), usuarioId: perfil.usuarioId.toString() }
+            : null
+        })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/terapeutas/mi-perfil' && request.method === 'POST') {
+      try {
+        const datos = await request.json()
+        const disciplinasValidas = [
+          'reiki', 'tarot', 'meditacion', 'yoga', 'constelaciones',
+          'astrologia', 'registros-akashicos', 'biodescodificacion',
+          'flores-de-bach', 'masajes', 'sonoterapia', 'otra'
+        ]
+        const mediosValidos = ['transferencia', 'mercado-pago', 'paypal', 'efectivo']
+        const modalidades = ['online', 'presencial', 'ambas']
+
+        const nombrePublico = (datos.nombrePublico || '').trim()
+        const descripcion = (datos.descripcion || '').trim()
+        const disciplinas = Array.isArray(datos.disciplinas)
+          ? datos.disciplinas.filter((d) => disciplinasValidas.includes(d))
+          : []
+        const mediosPago = Array.isArray(datos.mediosPago)
+          ? datos.mediosPago.filter((m) => mediosValidos.includes(m))
+          : []
+        const modalidad = modalidades.includes(datos.modalidad) ? datos.modalidad : 'online'
+        const ciudad = (datos.ciudad || '').trim()
+        const provincia = (datos.provincia || '').trim()
+
+        if (!nombrePublico) {
+          return Response.json({ ok: false, error: 'Falta el nombre público' }, { status: 400 })
+        }
+        if (disciplinas.length === 0) {
+          return Response.json({ ok: false, error: 'Elegí al menos una disciplina' }, { status: 400 })
+        }
+        if (!descripcion || descripcion.length > 1000) {
+          return Response.json(
+            { ok: false, error: 'La descripción debe tener entre 1 y 1000 caracteres' },
+            { status: 400 }
+          )
+        }
+        if (mediosPago.length === 0) {
+          return Response.json(
+            { ok: false, error: 'Marcá al menos un medio de pago que aceptás' },
+            { status: 400 }
+          )
+        }
+        if (modalidad !== 'online' && (!ciudad || !provincia)) {
+          return Response.json(
+            { ok: false, error: 'Si atendés presencial, completá ciudad y provincia' },
+            { status: 400 }
+          )
+        }
+
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+
+          const existente = await db
+            .collection('terapeutas')
+            .findOne({ usuarioId: usuario._id })
+
+          const perfil = {
+            usuarioId: usuario._id,
+            nombrePublico,
+            disciplinas,
+            descripcion,
+            modalidad,
+            ciudad: modalidad === 'online' ? '' : ciudad,
+            provincia: modalidad === 'online' ? '' : provincia,
+            mediosPago,
+            estado: existente && existente.estado === 'aprobado' ? 'aprobado' : 'en-revision',
+            destacadoHasta: existente ? existente.destacadoHasta : null,
+            actualizadoEn: new Date()
+          }
+
+          if (existente) {
+            await db
+              .collection('terapeutas')
+              .updateOne({ _id: existente._id }, { $set: perfil })
+          } else {
+            perfil.creadoEn = new Date()
+            await db.collection('terapeutas').insertOne(perfil)
+          }
+
+          await db
+            .collection('usuarios')
+            .updateOne({ _id: usuario._id }, { $set: { esTerapeuta: true } })
+
+          return { estado: perfil.estado }
+        })
+
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true, estado: resultado.estado })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/terapeutas' && request.method === 'GET') {
+      try {
+        const terapeutas = await conBase(env, (db) =>
+          db
+            .collection('terapeutas')
+            .find({ estado: 'aprobado' })
+            .sort({ destacadoHasta: -1, creadoEn: -1 })
+            .limit(100)
+            .toArray()
+        )
+        return Response.json({
+          ok: true,
+          terapeutas: terapeutas.map((t) => ({
+            id: t._id.toString(),
+            nombrePublico: t.nombrePublico,
+            disciplinas: t.disciplinas,
+            descripcion: t.descripcion,
+            modalidad: t.modalidad,
+            ciudad: t.ciudad,
+            provincia: t.provincia,
+            mediosPago: t.mediosPago,
+            destacado: Boolean(t.destacadoHasta && new Date(t.destacadoHasta) > new Date())
+          }))
+        })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
     if (url.pathname.startsWith('/api/')) {
       return Response.json(
         { ok: false, error: 'Ruta no encontrada' },
