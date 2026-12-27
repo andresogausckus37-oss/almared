@@ -1,4 +1,35 @@
+import { ObjectId } from 'mongodb'
 import { conBase } from './servidor/db.js'
+import {
+  cifrarClave,
+  claveCorrecta,
+  nuevoToken,
+  huellaToken,
+  tokenDePedido,
+  cookieSesion,
+  cookieSalir
+} from './servidor/cuentas.js'
+
+async function iniciarSesion(db, usuarioId) {
+  const token = nuevoToken()
+  await db.collection('sesionesIngreso').insertOne({
+    usuarioId,
+    tokenHuella: await huellaToken(token),
+    creadoEn: new Date(),
+    expiraEn: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+  })
+  return token
+}
+
+function usuarioPublico(u) {
+  return {
+    id: u._id.toString(),
+    nombre: u.nombre,
+    email: u.email,
+    genero: u.genero,
+    esTerapeuta: u.esTerapeuta
+  }
+}
 
 export default {
   async fetch(request, env) {
@@ -95,6 +126,133 @@ export default {
           { ok: false, error: error.message },
           { status: 500 }
         )
+      }
+    }
+
+        if (url.pathname === '/api/cuentas/registro' && request.method === 'POST') {
+      try {
+        const datos = await request.json()
+        const nombre = (datos.nombre || '').trim()
+        const email = (datos.email || '').trim().toLowerCase()
+        const clave = datos.clave || ''
+        const generos = ['femenino', 'masculino', 'no-decir']
+        const genero = generos.includes(datos.genero) ? datos.genero : 'no-decir'
+
+        if (!nombre) {
+          return Response.json({ ok: false, error: 'Falta el nombre' }, { status: 400 })
+        }
+        if (!email.includes('@')) {
+          return Response.json({ ok: false, error: 'Email no válido' }, { status: 400 })
+        }
+        if (clave.length < 8) {
+          return Response.json(
+            { ok: false, error: 'La clave debe tener al menos 8 caracteres' },
+            { status: 400 }
+          )
+        }
+
+        const resultado = await conBase(env, async (db) => {
+          const existe = await db.collection('usuarios').findOne({ email })
+          if (existe) return { error: 'Ese email ya tiene una cuenta' }
+
+          const { sal, claveCifrada } = await cifrarClave(clave)
+          const usuario = {
+            nombre,
+            email,
+            sal,
+            claveCifrada,
+            genero,
+            esTerapeuta: false,
+            estado: 'activa',
+            creadoEn: new Date()
+          }
+          const insercion = await db.collection('usuarios').insertOne(usuario)
+          usuario._id = insercion.insertedId
+          const token = await iniciarSesion(db, usuario._id)
+          return { usuario, token }
+        })
+
+        if (resultado.error) {
+          return Response.json({ ok: false, error: resultado.error }, { status: 400 })
+        }
+
+        return Response.json(
+          { ok: true, usuario: usuarioPublico(resultado.usuario) },
+          { headers: { 'Set-Cookie': cookieSesion(resultado.token) } }
+        )
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/cuentas/ingreso' && request.method === 'POST') {
+      try {
+        const datos = await request.json()
+        const email = (datos.email || '').trim().toLowerCase()
+        const clave = datos.clave || ''
+
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await db.collection('usuarios').findOne({ email })
+          if (!usuario) return { error: 'Email o clave incorrectos' }
+          const correcta = await claveCorrecta(clave, usuario.sal, usuario.claveCifrada)
+          if (!correcta) return { error: 'Email o clave incorrectos' }
+          if (usuario.estado !== 'activa') return { error: 'La cuenta está suspendida' }
+          const token = await iniciarSesion(db, usuario._id)
+          return { usuario, token }
+        })
+
+        if (resultado.error) {
+          return Response.json({ ok: false, error: resultado.error }, { status: 400 })
+        }
+
+        return Response.json(
+          { ok: true, usuario: usuarioPublico(resultado.usuario) },
+          { headers: { 'Set-Cookie': cookieSesion(resultado.token) } }
+        )
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/cuentas/yo' && request.method === 'GET') {
+      try {
+        const token = tokenDePedido(request)
+        if (!token) return Response.json({ ok: true, usuario: null })
+
+        const usuario = await conBase(env, async (db) => {
+          const sesion = await db.collection('sesionesIngreso').findOne({
+            tokenHuella: await huellaToken(token),
+            expiraEn: { $gt: new Date() }
+          })
+          if (!sesion) return null
+          return db.collection('usuarios').findOne({ _id: new ObjectId(sesion.usuarioId) })
+        })
+
+        return Response.json({
+          ok: true,
+          usuario: usuario ? usuarioPublico(usuario) : null
+        })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/cuentas/salir' && request.method === 'POST') {
+      try {
+        const token = tokenDePedido(request)
+        if (token) {
+          await conBase(env, (db) =>
+            db.collection('sesionesIngreso').deleteOne({
+              tokenHuella: await huellaToken(token)
+            })
+          )
+        }
+        return Response.json(
+          { ok: true },
+          { headers: { 'Set-Cookie': cookieSalir() } }
+        )
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
       }
     }
 
