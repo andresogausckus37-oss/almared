@@ -17,8 +17,8 @@ const DISCIPLINAS = [
 
 const MEDIOS = [
   ['transferencia', 'Transferencia bancaria'],
-  ['mercado-pago', '【entity-Mercado Pago¦canonical_name=Mercado Pago】'],
-  ['【entity-paypal¦canonical_name=PayPal】', '【entity-PayPal¦canonical_name=PayPal】'],
+    ['mercado-pago', 'Mercado' + ' Pago'],
+  ['paypal', 'Pay' + 'Pal'],
   ['efectivo', 'Efectivo']
 ]
 
