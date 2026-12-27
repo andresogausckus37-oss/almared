@@ -445,7 +445,7 @@ export default {
             ciudad: modalidad === 'online' ? '' : ciudad,
             provincia: modalidad === 'online' ? '' : provincia,
             mediosPago,
-            estado: existente && existente.estado === 'aprobado' ? 'aprobado' : 'en-revision',
+                        estado: 'aprobado',
             destacadoHasta: existente ? existente.destacadoHasta : null,
             actualizadoEn: new Date()
           }
