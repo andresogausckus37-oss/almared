@@ -1,3 +1,5 @@
+import { MongoClient } from 'mongodb'
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -8,6 +10,24 @@ export default {
         servicio: 'almared',
         hora: new Date().toISOString()
       })
+    }
+
+    if (url.pathname === '/api/salud-db') {
+      const cliente = new MongoClient(env.MONGODB_URI, {
+        serverSelectionTimeoutMS: 5000
+      })
+      try {
+        await cliente.connect()
+        await cliente.db('almared').command({ ping: 1 })
+        return Response.json({ ok: true, base: 'almared' })
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error.message },
+          { status: 500 }
+        )
+      } finally {
+        await cliente.close()
+      }
     }
 
     if (url.pathname.startsWith('/api/')) {
