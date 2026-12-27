@@ -35,6 +35,14 @@ function modalidadTexto(t) {
   return `Online y presencial en ${t.ciudad}, ${t.provincia}`
 }
 
+function precioTexto(s) {
+  if (s.tipoPrecio === 'a-convenir' || s.precio === null) {
+    return 'Precio a convenir'
+  }
+  const monto = s.moneda === 'USD' ? `USD ${s.precio}` : `$${s.precio}`
+  return s.tipoPrecio === 'desde' ? `Desde ${monto}` : monto
+}
+
 function PerfilPublico({ id, volver }) {
   const [terapeuta, setTerapeuta] = useState(null)
   const [error, setError] = useState('')
@@ -140,6 +148,7 @@ export default function Explorar() {
   const [terapeutas, setTerapeutas] = useState([])
   const [cargando, setCargando] = useState(true)
     const [seleccionado, setSeleccionado] = useState(null)
+    const [sesiones, setSesiones] = useState([])
 
   useEffect(() => {
     fetch('/api/terapeutas')
@@ -148,6 +157,11 @@ export default function Explorar() {
         if (datos.ok) setTerapeutas(datos.terapeutas)
       })
       .finally(() => setCargando(false))
+        fetch('/api/sesiones')
+      .then((r) => r.json())
+      .then((datos) => {
+        if (datos.ok) setSesiones(datos.sesiones)
+      })
   }, [])
 
     if (seleccionado) {
@@ -188,10 +202,68 @@ export default function Explorar() {
         ))}
       </div>
 
-      {pestana !== 'terapeutas' && (
+            {pestana !== 'terapeutas' && pestana !== 'sesiones' && (
         <p style={{ marginTop: '24px' }}>
           Todavía no hay {pestana} publicados.
         </p>
+      )}
+
+            {pestana === 'sesiones' && sesiones.length === 0 && (
+        <p style={{ marginTop: '24px' }}>Todavía no hay sesiones publicadas.</p>
+      )}
+
+      {pestana === 'sesiones' && (
+        <div style={{ display: 'grid', gap: '14px', marginTop: '20px' }}>
+          {sesiones.map((s) => (
+            <article
+              key={s.id}
+              onClick={() => setSeleccionado(s.terapeutaId)}
+              style={{
+                background: 'var(--blanco)',
+                border: '1px solid var(--turquesa-suave)',
+                borderRadius: '14px',
+                padding: '18px',
+                cursor: 'pointer'
+              }}
+            >
+              {s.destacado && (
+                <p
+                  style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    color: 'var(--dorado)',
+                    marginBottom: '6px'
+                  }}
+                >
+                  Patrocinado
+                </p>
+              )}
+              <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>
+                {s.titulo}
+              </h3>
+              <p style={{ marginTop: '4px', fontWeight: 600 }}>
+                {s.terapeutaNombre} · {DISCIPLINAS[s.disciplina] || s.disciplina}
+              </p>
+              <p style={{ marginTop: '8px' }}>{s.descripcion}</p>
+              <p style={{ marginTop: '10px', fontSize: '0.9rem' }}>
+                {s.duracionMin} min · {s.modalidad} · {precioTexto(s)}
+              </p>
+              <p style={{ marginTop: '4px', fontSize: '0.9rem' }}>
+                <strong>Medios de pago que acepta:</strong>{' '}
+                {s.mediosPago.map((m) => MEDIOS[m] || m).join(' · ')}
+              </p>
+              <p
+                style={{
+                  marginTop: '14px',
+                  color: 'var(--turquesa)',
+                  fontWeight: 600
+                }}
+              >
+                Ver perfil →
+              </p>
+            </article>
+          ))}
+        </div>
       )}
 
       {pestana === 'terapeutas' && cargando && (
