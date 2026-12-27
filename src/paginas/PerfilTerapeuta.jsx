@@ -97,11 +97,7 @@ export default function PerfilTerapeuta() {
         return
       }
       setEstado(datos.estado)
-      setMensaje(
-        datos.estado === 'aprobado'
-          ? 'Perfil guardado.'
-          : 'Perfil guardado. Quedó en revisión.'
-      )
+            setMensaje('Perfil guardado. Ya estás visible en Explorar.')
     } catch {
       setError('No se pudo conectar. Probá de nuevo.')
     } finally {
@@ -116,7 +112,7 @@ export default function PerfilTerapeuta() {
       </h3>
       <p style={{ marginTop: '6px' }}>
         {estado === 'aprobado' && 'Tu perfil está visible en Explorar.'}
-        {estado === 'en-revision' && 'Tu perfil está en revisión.'}
+        
         {!estado && 'Si ofrecés terapias, completá tu perfil para aparecer en Explorar.'}
       </p>
 
