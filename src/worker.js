@@ -663,7 +663,7 @@ export default {
             precio,
             moneda,
             modalidad,
-            estado: 'aprobado',
+                        estado: 'en-revision',
             destacadoHasta: null,
             creadoEn: new Date()
           }
@@ -744,7 +744,8 @@ export default {
             duracionMin: s.duracionMin,
             precio: s.precio,
             moneda: s.moneda,
-            modalidad: s.modalidad
+            modalidad: s.modalidad,
+                        estado: s.estado
           }))
         })
         return Response.json({ ok: true, sesiones })
@@ -769,6 +770,89 @@ export default {
           if (borrada.deletedCount === 0) {
             return { error: 'Sesión no encontrada', codigo: 404 }
           }
+          return {}
+        })
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+        if (url.pathname === '/api/admin/sesiones' && request.method === 'GET') {
+      try {
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario || !usuario.esAdmin) {
+            return { error: 'Sin permiso', codigo: 403 }
+          }
+          const lista = await db
+            .collection('sesiones')
+            .find({ estado: 'en-revision' })
+            .sort({ creadoEn: 1 })
+            .toArray()
+          const ids = [...new Set(lista.map((s) => s.terapeutaId.toString()))]
+          const terapeutas = await db
+            .collection('terapeutas')
+            .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } })
+            .toArray()
+          const porId = Object.fromEntries(
+            terapeutas.map((t) => [t._id.toString(), t.nombrePublico])
+          )
+          return {
+            sesiones: lista.map((s) => ({
+              id: s._id.toString(),
+              titulo: s.titulo,
+              descripcion: s.descripcion,
+              disciplina: s.disciplina,
+              duracionMin: s.duracionMin,
+              precio: s.precio,
+              moneda: s.moneda,
+              modalidad: s.modalidad,
+              terapeutaNombre: porId[s.terapeutaId.toString()] || ''
+            }))
+          }
+        })
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true, sesiones: resultado.sesiones })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (
+      url.pathname.startsWith('/api/admin/sesiones/') &&
+      url.pathname.endsWith('/accion') &&
+      request.method === 'POST'
+    ) {
+      try {
+        const id = url.pathname.split('/')[4]
+        const datos = await request.json()
+        const estados = { aprobar: 'aprobado', rechazar: 'rechazado' }
+        if (!estados[datos.accion]) {
+          return Response.json({ ok: false, error: 'Acción no válida' }, { status: 400 })
+        }
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario || !usuario.esAdmin) {
+            return { error: 'Sin permiso', codigo: 403 }
+          }
+          await db
+            .collection('sesiones')
+            .updateOne(
+              { _id: new ObjectId(id) },
+              { $set: { estado: estados[datos.accion] } }
+            )
           return {}
         })
         if (resultado.error) {
