@@ -31,6 +31,23 @@ function usuarioPublico(u) {
   }
 }
 
+async function usuarioDePedido(db, request) {
+  const token = tokenDePedido(request)
+  if (!token) return null
+  const sesion = await db.collection('sesionesIngreso').findOne({
+    tokenHuella: await huellaToken(token),
+    expiraEn: { $gt: new Date() }
+  })
+  if (!sesion) return null
+  return db.collection('usuarios').findOne({ _id: new ObjectId(sesion.usuarioId) })
+}
+
+function fechaArgentina() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires'
+  }).format(new Date())
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
