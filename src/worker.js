@@ -12,23 +12,42 @@ export default {
       })
     }
 
-    if (url.pathname === '/api/salud-db') {
-      const cliente = new MongoClient(env.MONGODB_URI, {
-        serverSelectionTimeoutMS: 5000
-      })
+        if (url.pathname === '/api/salud-db') {
       try {
-        await cliente.connect()
-        await cliente.db('almared').command({ ping: 1 })
+        await conBase(env, (db) => db.command({ ping: 1 }))
         return Response.json({ ok: true, base: 'almared' })
       } catch (error) {
         return Response.json(
           { ok: false, error: error.message },
           { status: 500 }
         )
-      } finally {
-        await cliente.close()
       }
     }
+
+        if (url.pathname === '/api/pausa' && request.method === 'GET') {
+      try {
+        const publicaciones = await conBase(env, (db) =>
+          db
+            .collection('publicacionesPausa')
+            .find({ estado: 'aprobada' })
+            .sort({ creadoEn: -1 })
+            .limit(50)
+            .toArray()
+        )
+        return Response.json({
+          ok: true,
+          publicaciones: publicaciones.map((p) => ({
+            ...p,
+            _id: p._id.toString()
+          }))
+        })
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error.message },
+          { status: 500 }
+        )
+      }
+        }
 
     if (url.pathname.startsWith('/api/')) {
       return Response.json(
