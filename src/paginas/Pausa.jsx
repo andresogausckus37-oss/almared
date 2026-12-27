@@ -31,6 +31,32 @@ export default function Pausa() {
       <h2 style={{ color: 'var(--turquesa)', fontSize: '1.2rem' }}>Pausa</h2>
       <p style={{ marginTop: '4px' }}>Este es tu momento de pausa.</p>
 
+            {/* TEMPORAL: botón de prueba, se borra con el formulario real */}
+      <button
+        onClick={async () => {
+          await fetch('/api/pausa', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tipo: 'frase',
+              plantilla: 'calma',
+              texto: 'Respirá. Este momento también es tuyo.'
+            })
+          })
+          window.location.reload()
+        }}
+        style={{
+          marginTop: '16px',
+          background: 'var(--turquesa)',
+          color: 'var(--crema)',
+          padding: '10px 18px',
+          borderRadius: '999px',
+          fontWeight: 600
+        }}
+      >
+        Publicar de prueba
+      </button>
+
       {cargando && <p style={{ marginTop: '20px' }}>Cargando…</p>}
 
       {!cargando && publicaciones.length === 0 && (
