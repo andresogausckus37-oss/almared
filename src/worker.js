@@ -798,7 +798,7 @@ export default {
       try {
         const resultado = await conBase(env, async (db) => {
           const usuario = await usuarioDePedido(db, request)
-          if (!usuario || !usuario.esAdmin) {
+                    if (!usuario || usuario.email !== env.ADMIN_EMAIL) {
             return { error: 'Sin permiso', codigo: 403 }
           }
           const lista = await db
@@ -855,7 +855,7 @@ export default {
         }
         const resultado = await conBase(env, async (db) => {
           const usuario = await usuarioDePedido(db, request)
-          if (!usuario || !usuario.esAdmin) {
+                    if (!usuario || usuario.email !== env.ADMIN_EMAIL) {
             return { error: 'Sin permiso', codigo: 403 }
           }
           await db
