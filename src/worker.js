@@ -80,9 +80,7 @@ export default {
       }
         }
 
-        // TEMPORAL: crear publicación de prueba, sin cuenta ni moderación.
-    // Se reemplaza cuando exista el registro de usuarios.
-    if (url.pathname === '/api/pausa' && request.method === 'POST') {
+            if (url.pathname === '/api/pausa' && request.method === 'POST') {
       try {
         const datos = await request.json()
         const tipos = ['frase', 'reflexion', 'practica', 'tip', 'pregunta']
@@ -104,6 +102,51 @@ export default {
             { status: 400 }
           )
         }
+
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta para publicar', codigo: 401 }
+          if (usuario.estado !== 'activa') {
+            return { error: 'Tu cuenta está suspendida', codigo: 403 }
+          }
+
+          const fecha = fechaArgentina()
+          const yaPublico = await db.collection('publicacionesPausa').findOne({
+            autorId: usuario._id,
+            fecha
+          })
+          if (yaPublico) {
+            return {
+              error: 'Ya publicaste hoy en Pausa. Mañana podés compartir otra vez.',
+              codigo: 400
+            }
+          }
+
+          await db.collection('publicacionesPausa').insertOne({
+            autorId: usuario._id,
+            autorTipo: 'usuario',
+            autorNombre: usuario.nombre,
+            tipo: datos.tipo,
+            plantilla: datos.plantilla,
+            texto,
+            estado: 'en-revision',
+            fecha,
+            creadoEn: new Date()
+          })
+          return { ok: true }
+        })
+
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
 
         const publicacion = {
           autorId: null,
