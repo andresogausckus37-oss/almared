@@ -507,6 +507,99 @@ export default {
       }
     }
 
+        if (url.pathname.startsWith('/api/terapeutas/') && request.method === 'GET') {
+      try {
+        const id = url.pathname.split('/')[3]
+        const resultado = await conBase(env, async (db) => {
+          const terapeuta = await db
+            .collection('terapeutas')
+            .findOne({ _id: new ObjectId(id), estado: 'aprobado' })
+          if (!terapeuta) return null
+          const usuario = await usuarioDePedido(db, request)
+          let siguiendo = false
+          if (usuario) {
+            siguiendo = Boolean(
+              await db.collection('seguimientos').findOne({
+                seguidorId: usuario._id,
+                terapeutaId: terapeuta._id
+              })
+            )
+          }
+          return {
+            id: terapeuta._id.toString(),
+            nombrePublico: terapeuta.nombrePublico,
+            disciplinas: terapeuta.disciplinas,
+            descripcion: terapeuta.descripcion,
+            modalidad: terapeuta.modalidad,
+            ciudad: terapeuta.ciudad,
+            provincia: terapeuta.provincia,
+            mediosPago: terapeuta.mediosPago,
+            destacado: Boolean(
+              terapeuta.destacadoHasta &&
+                new Date(terapeuta.destacadoHasta) > new Date()
+            ),
+            siguiendo,
+            esPropio: Boolean(
+              usuario && usuario._id.equals(terapeuta.usuarioId)
+            )
+          }
+        })
+        if (!resultado) {
+          return Response.json(
+            { ok: false, error: 'Terapeuta no encontrado' },
+            { status: 404 }
+          )
+        }
+        return Response.json({ ok: true, terapeuta: resultado })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (
+      url.pathname.startsWith('/api/terapeutas/') &&
+      url.pathname.endsWith('/seguir') &&
+      request.method === 'POST'
+    ) {
+      try {
+        const id = url.pathname.split('/')[3]
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta para seguir', codigo: 401 }
+          const terapeuta = await db
+            .collection('terapeutas')
+            .findOne({ _id: new ObjectId(id), estado: 'aprobado' })
+          if (!terapeuta) return { error: 'Terapeuta no encontrado', codigo: 404 }
+          if (usuario._id.equals(terapeuta.usuarioId)) {
+            return { error: 'No podés seguirte a vos mismo', codigo: 400 }
+          }
+          const existente = await db.collection('seguimientos').findOne({
+            seguidorId: usuario._id,
+            terapeutaId: terapeuta._id
+          })
+          if (existente) {
+            await db.collection('seguimientos').deleteOne({ _id: existente._id })
+            return { siguiendo: false }
+          }
+          await db.collection('seguimientos').insertOne({
+            seguidorId: usuario._id,
+            terapeutaId: terapeuta._id,
+            creadoEn: new Date()
+          })
+          return { siguiendo: true }
+        })
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true, siguiendo: resultado.siguiendo })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
     if (url.pathname.startsWith('/api/')) {
       return Response.json(
         { ok: false, error: 'Ruta no encontrada' },
