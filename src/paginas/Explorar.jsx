@@ -43,6 +43,23 @@ function precioTexto(s) {
   return s.tipoPrecio === 'desde' ? `Desde ${monto}` : monto
 }
 
+function detalleTexto(s) {
+  const partes = []
+  if (s.tipo === 'sesion') partes.push(`${s.duracionMin} min`)
+  if (s.tipo === 'taller') partes.push(`${s.encuentros} encuentro(s) de ${s.duracionEncuentroHoras} h`)
+  if (s.tipo === 'curso') {
+    partes.push(s.formato === 'grabado' ? 'Grabado, a tu ritmo' : 'En vivo')
+    partes.push(`${s.duracionTotalSemanas} semana(s)`)
+    if (s.formato !== 'grabado') partes.push(`${s.encuentros} encuentro(s)`)
+  }
+  if (s.tipoInicio === 'fecha') partes.push(`Inicia el ${s.fechaInicio}`)
+  if (s.tipoInicio === 'a-confirmar') partes.push(s.mesPrevisto ? `Inicio a confirmar: ${s.mesPrevisto}` : 'Inicio a confirmar')
+  if (s.cupoMax) partes.push(`Cupo máximo: ${s.cupoMax}`)
+  partes.push(s.modalidad)
+  partes.push(precioTexto(s))
+  return partes.join(' · ')
+}
+
 function PerfilPublico({ id, volver }) {
   const [terapeuta, setTerapeuta] = useState(null)
   const [error, setError] = useState('')
@@ -148,7 +165,7 @@ export default function Explorar() {
   const [terapeutas, setTerapeutas] = useState([])
   const [cargando, setCargando] = useState(true)
     const [seleccionado, setSeleccionado] = useState(null)
-    const [sesiones, setSesiones] = useState([])
+    const [servicios, setServicios] = useState([])
 
   useEffect(() => {
     fetch('/api/terapeutas')
@@ -157,10 +174,10 @@ export default function Explorar() {
         if (datos.ok) setTerapeutas(datos.terapeutas)
       })
       .finally(() => setCargando(false))
-        fetch('/api/sesiones')
+        fetch('/api/servicios')
       .then((r) => r.json())
       .then((datos) => {
-        if (datos.ok) setSesiones(datos.sesiones)
+        if (datos.ok) setServicios(datos.servicios)
       })
   }, [])
 
@@ -169,6 +186,9 @@ export default function Explorar() {
       <PerfilPublico id={seleccionado} volver={() => setSeleccionado(null)} />
     )
   }
+
+  const tipoPorPestana = { sesiones: 'sesion', talleres: 'taller', cursos: 'curso' }
+  const serviciosPestana = servicios.filter((s) => s.tipo === tipoPorPestana[pestana])
 
   return (
     <main style={{ flex: 1, padding: '24px 20px' }}>
@@ -202,19 +222,15 @@ export default function Explorar() {
         ))}
       </div>
 
-            {pestana !== 'terapeutas' && pestana !== 'sesiones' && (
+            {pestana !== 'terapeutas' && serviciosPestana.length === 0 && (
         <p style={{ marginTop: '24px' }}>
           Todavía no hay {pestana} publicados.
         </p>
       )}
 
-            {pestana === 'sesiones' && sesiones.length === 0 && (
-        <p style={{ marginTop: '24px' }}>Todavía no hay sesiones publicadas.</p>
-      )}
-
-      {pestana === 'sesiones' && (
+      {pestana !== 'terapeutas' && (
         <div style={{ display: 'grid', gap: '14px', marginTop: '20px' }}>
-          {sesiones.map((s) => (
+          {serviciosPestana.map((s) => (
             <article
               key={s.id}
               onClick={() => setSeleccionado(s.terapeutaId)}
@@ -246,7 +262,7 @@ export default function Explorar() {
               </p>
               <p style={{ marginTop: '8px' }}>{s.descripcion}</p>
               <p style={{ marginTop: '10px', fontSize: '0.9rem' }}>
-                {s.duracionMin} min · {s.modalidad} · {precioTexto(s)}
+                {detalleTexto(s)}
               </p>
               <p style={{ marginTop: '4px', fontSize: '0.9rem' }}>
                 <strong>Medios de pago que acepta:</strong>{' '}
