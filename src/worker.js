@@ -919,6 +919,23 @@ export default {
           tipoInicio === 'fecha' ? (datos.fechaInicio || '').trim() : ''
         const mesPrevisto =
           tipoInicio === 'a-confirmar' ? (datos.mesPrevisto || '').trim() : ''
+                const diasValidos = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
+        const dias = Array.isArray(datos.dias)
+          ? datos.dias.filter((d) => diasValidos.includes(d))
+          : []
+        const horaValida = (h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h || '')
+        const desde = horaValida(datos.desde) ? datos.desde : ''
+        const hasta = horaValida(datos.hasta) ? datos.hasta : ''
+        const descansos = [0, 15, 30, 45]
+        const descansoMin = descansos.includes(Number(datos.descansoMin))
+          ? Number(datos.descansoMin)
+          : 0
+        const diaEncuentro = diasValidos.includes(datos.diaEncuentro)
+          ? datos.diaEncuentro
+          : ''
+        const horaEncuentro = horaValida(datos.horaEncuentro)
+          ? datos.horaEncuentro
+          : ''
 
         if (!tipo) {
           return Response.json({ ok: false, error: 'Tipo no válido' }, { status: 400 })
@@ -990,6 +1007,21 @@ export default {
           return Response.json({ ok: false, error: 'Cupo no válido' }, { status: 400 })
         }
 
+                if (tipo === 'sesion') {
+          if (dias.length === 0) {
+            return Response.json(
+              { ok: false, error: 'Elegí al menos un día de atención' },
+              { status: 400 }
+            )
+          }
+          if (!desde || !hasta || desde >= hasta) {
+            return Response.json(
+              { ok: false, error: 'Revisá la franja horaria' },
+              { status: 400 }
+            )
+          }
+                }
+
         const resultado = await conBase(env, async (db) => {
           const usuario = await usuarioDePedido(db, request)
           if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
@@ -1027,6 +1059,14 @@ export default {
             fechaInicio,
             mesPrevisto,
             cupoMax: tipo === 'sesion' || formato === 'grabado' ? null : cupoMax,
+                        dias: tipo === 'sesion' ? dias : [],
+            desde: tipo === 'sesion' ? desde : '',
+            hasta: tipo === 'sesion' ? hasta : '',
+            descansoMin: tipo === 'sesion' ? descansoMin : 0,
+            diaEncuentro:
+              tipo === 'sesion' || formato === 'grabado' ? '' : diaEncuentro,
+            horaEncuentro:
+              tipo === 'sesion' || formato === 'grabado' ? '' : horaEncuentro,
             estado: 'en-revision',
             destacadoHasta: null,
             creadoEn: new Date()
@@ -1090,6 +1130,12 @@ export default {
             fechaInicio: s.fechaInicio,
             mesPrevisto: s.mesPrevisto,
             cupoMax: s.cupoMax,
+                        dias: s.dias || [],
+            desde: s.desde || '',
+            hasta: s.hasta || '',
+            descansoMin: s.descansoMin || 0,
+            diaEncuentro: s.diaEncuentro || '',
+            horaEncuentro: s.horaEncuentro || '',
             destacado: Boolean(
               s.destacadoHasta && new Date(s.destacadoHasta) > new Date()
             ),
@@ -1209,6 +1255,12 @@ export default {
               fechaInicio: s.fechaInicio,
               mesPrevisto: s.mesPrevisto,
               cupoMax: s.cupoMax,
+                            dias: s.dias || [],
+              desde: s.desde || '',
+              hasta: s.hasta || '',
+              descansoMin: s.descansoMin || 0,
+              diaEncuentro: s.diaEncuentro || '',
+              horaEncuentro: s.horaEncuentro || '',
               terapeutaNombre: porId[s.terapeutaId.toString()] || ''
             }))
           }
