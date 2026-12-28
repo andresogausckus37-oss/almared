@@ -45,7 +45,19 @@ function precioTexto(s) {
 
 function detalleTexto(s) {
   const partes = []
-  if (s.tipo === 'sesion') partes.push(`${s.duracionMin} min`)
+    if (s.tipo === 'sesion') {
+    partes.push(`${s.duracionMin} min`)
+    const nombresDias = {
+      lunes: 'Lun', martes: 'Mar', miercoles: 'Mié', jueves: 'Jue',
+      viernes: 'Vie', sabado: 'Sáb', domingo: 'Dom'
+    }
+    if (s.dias && s.dias.length > 0) {
+      partes.push(s.dias.map((d) => nombresDias[d] || d).join(', '))
+    }
+    const desde = s.desde || s.horaDesde
+    const hasta = s.hasta || s.horaHasta
+    if (desde && hasta) partes.push(`de ${desde} a ${hasta} hs`)
+  }
   if (s.tipo === 'taller') partes.push(`${s.encuentros} encuentro(s) de ${s.duracionEncuentroHoras} h`)
   if (s.tipo === 'curso') {
     partes.push(s.formato === 'grabado' ? 'Grabado, a tu ritmo' : 'En vivo')
