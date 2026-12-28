@@ -272,14 +272,21 @@ export default function Explorar() {
               <p style={{ marginTop: '4px', fontWeight: 600 }}>
                 {s.terapeutaNombre} · {DISCIPLINAS[s.disciplina] || s.disciplina}
               </p>
-              <p style={{ marginTop: '8px' }}>{s.descripcion}</p>
+                            <p
+                style={{
+                  marginTop: '8px',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden'
+                }}
+              >
+                {s.descripcion}
+              </p>
               <p style={{ marginTop: '10px', fontSize: '0.9rem' }}>
                 {detalleTexto(s)}
               </p>
-              <p style={{ marginTop: '4px', fontSize: '0.9rem' }}>
-                <strong>Medios de pago que acepta:</strong>{' '}
-                {s.mediosPago.map((m) => MEDIOS[m] || m).join(' · ')}
-              </p>
+              
               <p
                 style={{
                   marginTop: '14px',
