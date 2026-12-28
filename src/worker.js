@@ -878,6 +878,390 @@ export default {
       }
     }
 
+        if (url.pathname === '/api/servicios' && request.method === 'POST') {
+      try {
+        const datos = await request.json()
+        const tipos = ['sesion', 'taller', 'curso']
+        const tipo = tipos.includes(datos.tipo) ? datos.tipo : ''
+        const titulo = (datos.titulo || '').trim()
+        const descripcion = (datos.descripcion || '').trim()
+        const modalidades = ['online', 'presencial', 'ambas']
+        const modalidad = modalidades.includes(datos.modalidad)
+          ? datos.modalidad
+          : 'online'
+        const moneda = datos.moneda === 'USD' ? 'USD' : 'ARS'
+        const tiposPrecio = ['fijo', 'desde', 'a-convenir']
+        const tipoPrecio = tiposPrecio.includes(datos.tipoPrecio)
+          ? datos.tipoPrecio
+          : 'fijo'
+        const precioCrudo =
+          datos.precio === '' || datos.precio === null || datos.precio === undefined
+            ? null
+            : Number(datos.precio)
+        const precio = tipoPrecio === 'a-convenir' ? null : precioCrudo
+
+        const numero = (v) =>
+          v === '' || v === null || v === undefined ? null : Number(v)
+        const duracionMin = numero(datos.duracionMin)
+        const encuentros = numero(datos.encuentros)
+        const duracionEncuentroHoras = numero(datos.duracionEncuentroHoras)
+        const duracionTotalSemanas = numero(datos.duracionTotalSemanas)
+        const cupoMax = numero(datos.cupoMax)
+        const formato =
+          tipo === 'curso' && datos.formato === 'grabado' ? 'grabado' : 'en-vivo'
+        const tiposInicio = ['fecha', 'a-confirmar', 'inmediato', 'a-coordinar']
+        let tipoInicio = tiposInicio.includes(datos.tipoInicio)
+          ? datos.tipoInicio
+          : 'a-confirmar'
+        if (tipo === 'sesion') tipoInicio = 'a-coordinar'
+        if (tipo === 'curso' && formato === 'grabado') tipoInicio = 'inmediato'
+        const fechaInicio =
+          tipoInicio === 'fecha' ? (datos.fechaInicio || '').trim() : ''
+        const mesPrevisto =
+          tipoInicio === 'a-confirmar' ? (datos.mesPrevisto || '').trim() : ''
+
+        if (!tipo) {
+          return Response.json({ ok: false, error: 'Tipo no válido' }, { status: 400 })
+        }
+        if (!titulo || titulo.length > 80) {
+          return Response.json(
+            { ok: false, error: 'El título debe tener entre 1 y 80 caracteres' },
+            { status: 400 }
+          )
+        }
+        if (!descripcion || descripcion.length > 800) {
+          return Response.json(
+            { ok: false, error: 'La descripción debe tener entre 1 y 800 caracteres' },
+            { status: 400 }
+          )
+        }
+        if (
+          tipoPrecio !== 'a-convenir' &&
+          (precio === null || !Number.isFinite(precio) || precio <= 0)
+        ) {
+          return Response.json({ ok: false, error: 'Precio no válido' }, { status: 400 })
+        }
+        if (tipo === 'sesion' && ![30, 45, 60, 90, 120].includes(duracionMin)) {
+          return Response.json({ ok: false, error: 'Duración no válida' }, { status: 400 })
+        }
+        if (tipo === 'taller') {
+          if (!encuentros || encuentros < 1 || encuentros > 52) {
+            return Response.json(
+              { ok: false, error: 'Cantidad de encuentros no válida' },
+              { status: 400 }
+            )
+          }
+          if (
+            !duracionEncuentroHoras ||
+            duracionEncuentroHoras <= 0 ||
+            duracionEncuentroHoras > 12
+          ) {
+            return Response.json(
+              { ok: false, error: 'Duración del encuentro no válida' },
+              { status: 400 }
+            )
+          }
+        }
+        if (tipo === 'curso') {
+          if (
+            !duracionTotalSemanas ||
+            duracionTotalSemanas < 1 ||
+            duracionTotalSemanas > 104
+          ) {
+            return Response.json(
+              { ok: false, error: 'Duración total no válida' },
+              { status: 400 }
+            )
+          }
+          if (formato === 'en-vivo' && (!encuentros || encuentros < 1)) {
+            return Response.json(
+              { ok: false, error: 'Cantidad de encuentros no válida' },
+              { status: 400 }
+            )
+          }
+        }
+        if (tipoInicio === 'fecha' && !/^\d{4}-\d{2}-\d{2}$/.test(fechaInicio)) {
+          return Response.json(
+            { ok: false, error: 'Falta la fecha de inicio' },
+            { status: 400 }
+          )
+        }
+        if (cupoMax !== null && (cupoMax < 1 || cupoMax > 1000)) {
+          return Response.json({ ok: false, error: 'Cupo no válido' }, { status: 400 })
+        }
+
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+          const terapeuta = await db
+            .collection('terapeutas')
+            .findOne({ usuarioId: usuario._id })
+          if (!terapeuta) {
+            return { error: 'Primero completá tu perfil de terapeuta', codigo: 400 }
+          }
+          if (!terapeuta.disciplinas.includes(datos.disciplina)) {
+            return {
+              error: 'La disciplina tiene que ser una de tu perfil',
+              codigo: 400
+            }
+          }
+          const servicio = {
+            terapeutaId: terapeuta._id,
+            usuarioId: usuario._id,
+            tipo,
+            titulo,
+            descripcion,
+            disciplina: datos.disciplina,
+            modalidad,
+            tipoPrecio,
+            precio,
+            moneda,
+            duracionMin: tipo === 'sesion' ? duracionMin : null,
+            encuentros: tipo === 'sesion' ? null : encuentros,
+            duracionEncuentroHoras:
+              tipo === 'taller' ? duracionEncuentroHoras : null,
+            duracionTotalSemanas:
+              tipo === 'curso' ? duracionTotalSemanas : null,
+            formato: tipo === 'curso' ? formato : null,
+            tipoInicio,
+            fechaInicio,
+            mesPrevisto,
+            cupoMax: tipo === 'sesion' || formato === 'grabado' ? null : cupoMax,
+            estado: 'en-revision',
+            destacadoHasta: null,
+            creadoEn: new Date()
+          }
+          const insertado = await db.collection('servicios').insertOne(servicio)
+          return { id: insertado.insertedId.toString() }
+        })
+
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true, id: resultado.id })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/servicios' && request.method === 'GET') {
+      try {
+        const tipo = url.searchParams.get('tipo') || ''
+        const hoy = fechaArgentina()
+        const filtro = { estado: 'aprobado' }
+        if (['sesion', 'taller', 'curso'].includes(tipo)) filtro.tipo = tipo
+        const servicios = await conBase(env, async (db) => {
+          const lista = await db
+            .collection('servicios')
+            .find(filtro)
+            .sort({ destacadoHasta: -1, creadoEn: -1 })
+            .limit(100)
+            .toArray()
+          const vigentes = lista.filter(
+            (s) => !(s.tipoInicio === 'fecha' && s.fechaInicio < hoy)
+          )
+          const ids = [...new Set(vigentes.map((s) => s.terapeutaId.toString()))]
+          const terapeutas = await db
+            .collection('terapeutas')
+            .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } })
+            .toArray()
+          const porId = Object.fromEntries(
+            terapeutas.map((t) => [t._id.toString(), t])
+          )
+          return vigentes.map((s) => ({
+            id: s._id.toString(),
+            tipo: s.tipo,
+            titulo: s.titulo,
+            descripcion: s.descripcion,
+            disciplina: s.disciplina,
+            modalidad: s.modalidad,
+            tipoPrecio: s.tipoPrecio,
+            precio: s.precio,
+            moneda: s.moneda,
+            duracionMin: s.duracionMin,
+            encuentros: s.encuentros,
+            duracionEncuentroHoras: s.duracionEncuentroHoras,
+            duracionTotalSemanas: s.duracionTotalSemanas,
+            formato: s.formato,
+            tipoInicio: s.tipoInicio,
+            fechaInicio: s.fechaInicio,
+            mesPrevisto: s.mesPrevisto,
+            cupoMax: s.cupoMax,
+            destacado: Boolean(
+              s.destacadoHasta && new Date(s.destacadoHasta) > new Date()
+            ),
+            terapeutaId: s.terapeutaId.toString(),
+            terapeutaNombre: porId[s.terapeutaId.toString()]
+              ? porId[s.terapeutaId.toString()].nombrePublico
+              : '',
+            mediosPago: porId[s.terapeutaId.toString()]
+              ? porId[s.terapeutaId.toString()].mediosPago
+              : []
+          }))
+        })
+        return Response.json({ ok: true, servicios })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/servicios/mios' && request.method === 'GET') {
+      try {
+        const servicios = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return []
+          const lista = await db
+            .collection('servicios')
+            .find({ usuarioId: usuario._id })
+            .sort({ creadoEn: -1 })
+            .toArray()
+          return lista.map((s) => ({
+            id: s._id.toString(),
+            tipo: s.tipo,
+            titulo: s.titulo,
+            disciplina: s.disciplina,
+            tipoPrecio: s.tipoPrecio,
+            precio: s.precio,
+            moneda: s.moneda,
+            duracionMin: s.duracionMin,
+            encuentros: s.encuentros,
+            duracionTotalSemanas: s.duracionTotalSemanas,
+            formato: s.formato,
+            estado: s.estado
+          }))
+        })
+        return Response.json({ ok: true, servicios })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (
+      url.pathname.startsWith('/api/servicios/') &&
+      request.method === 'DELETE'
+    ) {
+      try {
+        const id = url.pathname.split('/')[3]
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+          const borrado = await db.collection('servicios').deleteOne({
+            _id: new ObjectId(id),
+            usuarioId: usuario._id
+          })
+          if (borrado.deletedCount === 0) {
+            return { error: 'Servicio no encontrado', codigo: 404 }
+          }
+          return {}
+        })
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/admin/servicios' && request.method === 'GET') {
+      try {
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario || usuario.email !== env.ADMIN_EMAIL) {
+            return { error: 'Sin permiso', codigo: 403 }
+          }
+          const lista = await db
+            .collection('servicios')
+            .find({ estado: 'en-revision' })
+            .sort({ creadoEn: 1 })
+            .toArray()
+          const ids = [...new Set(lista.map((s) => s.terapeutaId.toString()))]
+          const terapeutas = await db
+            .collection('terapeutas')
+            .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } })
+            .toArray()
+          const porId = Object.fromEntries(
+            terapeutas.map((t) => [t._id.toString(), t.nombrePublico])
+          )
+          return {
+            servicios: lista.map((s) => ({
+              id: s._id.toString(),
+              tipo: s.tipo,
+              titulo: s.titulo,
+              descripcion: s.descripcion,
+              disciplina: s.disciplina,
+              modalidad: s.modalidad,
+              tipoPrecio: s.tipoPrecio,
+              precio: s.precio,
+              moneda: s.moneda,
+              duracionMin: s.duracionMin,
+              encuentros: s.encuentros,
+              duracionEncuentroHoras: s.duracionEncuentroHoras,
+              duracionTotalSemanas: s.duracionTotalSemanas,
+              formato: s.formato,
+              tipoInicio: s.tipoInicio,
+              fechaInicio: s.fechaInicio,
+              mesPrevisto: s.mesPrevisto,
+              cupoMax: s.cupoMax,
+              terapeutaNombre: porId[s.terapeutaId.toString()] || ''
+            }))
+          }
+        })
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true, servicios: resultado.servicios })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (
+      url.pathname.startsWith('/api/admin/servicios/') &&
+      url.pathname.endsWith('/accion') &&
+      request.method === 'POST'
+    ) {
+      try {
+        const id = url.pathname.split('/')[4]
+        const datos = await request.json()
+        const estados = { aprobar: 'aprobado', rechazar: 'rechazado' }
+        if (!estados[datos.accion]) {
+          return Response.json({ ok: false, error: 'Acción no válida' }, { status: 400 })
+        }
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario || usuario.email !== env.ADMIN_EMAIL) {
+            return { error: 'Sin permiso', codigo: 403 }
+          }
+          await db
+            .collection('servicios')
+            .updateOne(
+              { _id: new ObjectId(id) },
+              { $set: { estado: estados[datos.accion] } }
+            )
+          return {}
+        })
+        if (resultado.error) {
+          return Response.json(
+            { ok: false, error: resultado.error },
+            { status: resultado.codigo }
+          )
+        }
+        return Response.json({ ok: true })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
     if (url.pathname.startsWith('/api/')) {
       return Response.json(
         { ok: false, error: 'Ruta no encontrada' },
