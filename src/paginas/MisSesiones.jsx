@@ -54,6 +54,10 @@ export default function MisSesiones() {
   const [precio, setPrecio] = useState('')
   const [moneda, setMoneda] = useState('ARS')
   const [modalidad, setModalidad] = useState('online')
+    const [dias, setDias] = useState([])
+  const [desde, setDesde] = useState('08:00')
+  const [hasta, setHasta] = useState('20:00')
+  const [descansoMin, setDescansoMin] = useState(15)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -104,7 +108,13 @@ export default function MisSesiones() {
           tipoPrecio,
           precio: tipoPrecio === 'a-convenir' ? '' : precio,
           moneda,
-          modalidad
+                    modalidad,
+          dias,
+          desde,
+          hasta,
+          horaDesde: desde,
+          horaHasta: hasta,
+          descansoMin
         })
       })
       const datos = await respuesta.json()
@@ -251,6 +261,53 @@ export default function MisSesiones() {
               </option>
             ))}
           </select>
+          )}
+
+                    {tipo === 'sesion' && (
+            <div>
+              <p style={{ fontWeight: 600, marginBottom: '8px' }}>Disponibilidad</p>
+              <p style={{ marginBottom: '8px' }}>Días de atención</p>
+              <div style={{ display: 'grid', gap: '8px' }}>
+                {[
+                  ['lunes', 'Lunes'],
+                  ['martes', 'Martes'],
+                  ['miercoles', 'Miércoles'],
+                  ['jueves', 'Jueves'],
+                  ['viernes', 'Viernes'],
+                  ['sabado', 'Sábado'],
+                  ['domingo', 'Domingo']
+                ].map(([valor, nombre]) => (
+                  <label key={valor} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                    <input
+                      type="checkbox"
+                      checked={dias.includes(valor)}
+                      onChange={(e) =>
+                        setDias(e.target.checked ? [...dias, valor] : dias.filter((d) => d !== valor))
+                      }
+                    />
+                    {nombre}
+                  </label>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: '10px', marginTop: '14px' }}>
+                <label style={{ flex: 1 }}>
+                  Desde
+                  <input style={campo} type="time" value={desde} onChange={(e) => setDesde(e.target.value)} />
+                </label>
+                <label style={{ flex: 1 }}>
+                  Hasta
+                  <input style={campo} type="time" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+                </label>
+              </div>
+              <p style={{ margin: '14px 0 8px' }}>Descanso entre sesiones</p>
+              <select style={campo} value={descansoMin} onChange={(e) => setDescansoMin(Number(e.target.value))}>
+                {[0, 15, 30, 45, 60].map((m) => (
+                  <option key={m} value={m}>
+                    {m === 0 ? 'Sin descanso' : `${m} minutos`}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
 
           {tipo !== 'sesion' && (
