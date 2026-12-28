@@ -15,6 +15,8 @@ const DISCIPLINAS = {
   otra: 'Otra'
 }
 
+const TIPOS = { sesion: 'Sesión', taller: 'Taller', curso: 'Curso' }
+
 function precioTexto(s) {
   if (s.tipoPrecio === 'a-convenir' || s.precio === null) {
     return 'Precio a convenir'
@@ -23,21 +25,42 @@ function precioTexto(s) {
   return s.tipoPrecio === 'desde' ? `Desde ${monto}` : monto
 }
 
+function detalleTexto(s) {
+  const partes = []
+  if (s.tipo === 'sesion') partes.push(`${s.duracionMin} min`)
+  if (s.tipo === 'taller') {
+    partes.push(`${s.encuentros} encuentro(s) de ${s.duracionEncuentroHoras} h`)
+  }
+  if (s.tipo === 'curso') {
+    partes.push(s.formato === 'grabado' ? 'Grabado' : 'En vivo')
+    partes.push(`${s.duracionTotalSemanas} semana(s)`)
+    if (s.formato !== 'grabado') partes.push(`${s.encuentros} encuentro(s)`)
+  }
+  if (s.tipoInicio === 'fecha') partes.push(`Inicia el ${s.fechaInicio}`)
+  if (s.tipoInicio === 'a-confirmar') {
+    partes.push(s.mesPrevisto ? `Inicio a confirmar: ${s.mesPrevisto}` : 'Inicio a confirmar')
+  }
+  if (s.cupoMax) partes.push(`Cupo máximo: ${s.cupoMax}`)
+  partes.push(s.modalidad)
+  partes.push(precioTexto(s))
+  return partes.join(' · ')
+}
+
 export default function ModeracionSesiones() {
-  const [sesiones, setSesiones] = useState([])
+  const [servicios, setServicios] = useState([])
 
   function cargar() {
-    fetch('/api/admin/sesiones')
+    fetch('/api/admin/servicios')
       .then((r) => r.json())
       .then((datos) => {
-        if (datos.ok) setSesiones(datos.sesiones)
+        if (datos.ok) setServicios(datos.servicios)
       })
   }
 
   useEffect(cargar, [])
 
   async function accion(id, tipo) {
-    await fetch(`/api/admin/sesiones/${id}/accion`, {
+    await fetch(`/api/admin/servicios/${id}/accion`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ accion: tipo })
@@ -48,14 +71,14 @@ export default function ModeracionSesiones() {
   return (
     <section style={{ marginTop: '32px' }}>
       <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>
-        Moderación de sesiones
+        Moderación de servicios
       </h3>
 
-      {sesiones.length === 0 && (
-        <p style={{ marginTop: '6px' }}>No hay sesiones en revisión.</p>
+      {servicios.length === 0 && (
+        <p style={{ marginTop: '6px' }}>No hay servicios en revisión.</p>
       )}
 
-      {sesiones.map((s) => (
+      {servicios.map((s) => (
         <article
           key={s.id}
           style={{
@@ -68,11 +91,12 @@ export default function ModeracionSesiones() {
         >
           <p style={{ fontWeight: 700 }}>{s.titulo}</p>
           <p style={{ marginTop: '4px', fontSize: '0.9rem' }}>
-            {s.terapeutaNombre} · {DISCIPLINAS[s.disciplina] || s.disciplina}
+            {TIPOS[s.tipo] || s.tipo} · {s.terapeutaNombre} ·{' '}
+            {DISCIPLINAS[s.disciplina] || s.disciplina}
           </p>
           <p style={{ marginTop: '8px' }}>{s.descripcion}</p>
           <p style={{ marginTop: '8px', fontSize: '0.9rem' }}>
-            {s.duracionMin} min · {s.modalidad} · {precioTexto(s)}
+            {detalleTexto(s)}
           </p>
           <div style={{ display: 'flex', gap: '10px', marginTop: '14px' }}>
             <button
