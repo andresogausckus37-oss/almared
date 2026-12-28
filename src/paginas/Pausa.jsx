@@ -92,7 +92,7 @@ export default function Pausa() {
       if (!datos.ok) { setAviso(datos.error); return }
       setPublicaciones((lista) => lista.map((x) => x._id !== p._id ? x : tipo === 'me-resuena'
         ? { ...x, meResuena: { cantidad: datos.cantidad, yo: datos.activa } }
-        : { ...x, guardada: datos.activa }))
+        : { ...x, guardada: datos.activa, guardadas: datos.cantidad }))
     } catch { setAviso('No se pudo conectar. Probá de nuevo.') }
   }
 
@@ -113,10 +113,13 @@ export default function Pausa() {
   }
 
   async function compartir(p) {
-    const texto = `"${p.texto}" — ${p.autorNombre} en AlmaRed`
+    const texto = `"${p.texto}" — ${p.autorNombre}`
     try {
       if (navigator.share) await navigator.share({ title: 'AlmaRed · Pausa', text: texto, url: window.location.href })
       else { await navigator.clipboard.writeText(`${texto} ${window.location.href}`); setAviso('Copiado para compartir.') }
+      const r = await fetch(`/api/pausa/${p._id}/compartir`, { method: 'POST' })
+      const datos = await r.json()
+      if (datos.ok) setPublicaciones((lista) => lista.map((x) => x._id === p._id ? { ...x, compartidos: datos.cantidad } : x))
     } catch {}
   }
 
@@ -242,10 +245,10 @@ export default function Pausa() {
               </button>
               <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'guardar')}>
                 <span>{p.guardada ? '🔖' : '☆'}</span>
-                {p.guardada ? 'Guardada' : 'Guardar'}
+                {p.guardada ? 'Guardada' : 'Guardar'}{p.esPropia && p.guardadas ? ` · ${p.guardadas}` : ''}
               </button>
               <button type="button" style={botonReaccion} onClick={() => compartir(p)}>
-                <span>↗</span> Compartir
+                <span>↗</span> Compartir{p.compartidos ? ` · ${p.compartidos}` : ''}
               </button>
             </div>
 
