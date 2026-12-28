@@ -36,6 +36,15 @@ function precioTexto(s) {
 export default function MisSesiones() {
   const [perfil, setPerfil] = useState(undefined)
   const [sesiones, setSesiones] = useState([])
+  const [tipo, setTipo] = useState('sesion')
+  const [encuentros, setEncuentros] = useState('')
+  const [duracionEncuentroHoras, setDuracionEncuentroHoras] = useState('')
+  const [duracionTotalSemanas, setDuracionTotalSemanas] = useState('')
+  const [formato, setFormato] = useState('en-vivo')
+  const [tipoInicio, setTipoInicio] = useState('a-confirmar')
+  const [fechaInicio, setFechaInicio] = useState('')
+  const [mesPrevisto, setMesPrevisto] = useState('')
+  const [cupoMax, setCupoMax] = useState('')
   const [abierto, setAbierto] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [disciplina, setDisciplina] = useState('')
@@ -50,10 +59,10 @@ export default function MisSesiones() {
   const [enviando, setEnviando] = useState(false)
 
   function cargarSesiones() {
-    fetch('/api/sesiones/mias')
+    fetch('/api/servicios/mios')
       .then((r) => r.json())
       .then((datos) => {
-        if (datos.ok) setSesiones(datos.sesiones)
+        if (datos.ok) setSesiones(datos.servicios)
       })
   }
 
@@ -75,10 +84,19 @@ export default function MisSesiones() {
     setMensaje('')
     setEnviando(true)
     try {
-      const respuesta = await fetch('/api/sesiones', {
+      const respuesta = await fetch('/api/servicios', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          tipo,
+          encuentros,
+          duracionEncuentroHoras,
+          duracionTotalSemanas,
+          formato,
+          tipoInicio,
+          fechaInicio,
+          mesPrevisto,
+          cupoMax,
           titulo,
           disciplina,
           descripcion,
@@ -94,7 +112,7 @@ export default function MisSesiones() {
         setError(datos.error)
         return
       }
-      setMensaje('Sesión enviada. Quedó en revisión.')
+      setMensaje('Servicio enviado. Quedó en revisión.')
       setTitulo('')
       setDescripcion('')
       setPrecio('')
@@ -108,7 +126,7 @@ export default function MisSesiones() {
   }
 
   async function borrar(id) {
-    await fetch(`/api/sesiones/${id}`, { method: 'DELETE' })
+    await fetch(`/api/servicios/${id}`, { method: 'DELETE' })
     cargarSesiones()
   }
 
@@ -117,17 +135,17 @@ export default function MisSesiones() {
   return (
     <section style={{ marginTop: '32px' }}>
       <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>
-        Mis sesiones
+        Mis servicios
       </h3>
 
       {!perfil && (
         <p style={{ marginTop: '6px' }}>
-          Completá tu perfil de terapeuta para publicar sesiones.
+          Completá tu perfil de terapeuta para publicar servicios.
         </p>
       )}
 
       {perfil && sesiones.length === 0 && (
-        <p style={{ marginTop: '6px' }}>Todavía no publicaste sesiones.</p>
+        <p style={{ marginTop: '6px' }}>Todavía no publicaste servicios.</p>
       )}
 
       {sesiones.map((s) => (
@@ -143,7 +161,7 @@ export default function MisSesiones() {
         >
           <p style={{ fontWeight: 700 }}>{s.titulo}</p>
           <p style={{ marginTop: '4px', fontSize: '0.9rem' }}>
-            {DISCIPLINAS[s.disciplina] || s.disciplina} · {s.duracionMin} min ·{' '}
+            {s.tipo === 'sesion' ? 'Sesión' : s.tipo === 'taller' ? 'Taller' : 'Curso'} · {DISCIPLINAS[s.disciplina] || s.disciplina} · {s.tipo === 'sesion' ? `${s.duracionMin} min` : s.tipo === 'taller' ? `${s.encuentros} encuentro(s)` : `${s.duracionTotalSemanas} semana(s)`} ·{' '}
             {precioTexto(s)}
           </p>
           <p style={{ marginTop: '4px', fontSize: '0.9rem', fontWeight: 600 }}>
@@ -172,7 +190,7 @@ export default function MisSesiones() {
             fontWeight: 600
           }}
         >
-          {abierto ? 'Cerrar' : 'Publicar una sesión'}
+          {abierto ? 'Cerrar' : 'Publicar un servicio'}
         </button>
       )}
 
@@ -187,9 +205,15 @@ export default function MisSesiones() {
           onSubmit={publicar}
           style={{ display: 'grid', gap: '14px', marginTop: '18px' }}
         >
+          <select style={campo} value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            <option value="sesion">Sesión</option>
+            <option value="taller">Taller</option>
+            <option value="curso">Curso</option>
+          </select>
+
           <input
             style={campo}
-            placeholder="Título de la sesión"
+            placeholder="Título"
             maxLength={80}
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
@@ -209,12 +233,13 @@ export default function MisSesiones() {
 
           <textarea
             style={{ ...campo, minHeight: '110px', resize: 'vertical' }}
-            placeholder="Contá en qué consiste la sesión…"
+            placeholder="Contá en qué consiste…"
             maxLength={800}
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
           />
 
+          {tipo === 'sesion' && (
           <select
             style={campo}
             value={duracionMin}
@@ -226,6 +251,41 @@ export default function MisSesiones() {
               </option>
             ))}
           </select>
+          )}
+
+          {tipo !== 'sesion' && (
+            <>
+              {tipo === 'curso' && (
+                <select style={campo} value={formato} onChange={(e) => setFormato(e.target.value)}>
+                  <option value="en-vivo">En vivo</option>
+                  <option value="grabado">Grabado, a tu ritmo</option>
+                </select>
+              )}
+              {(tipo === 'taller' || formato === 'en-vivo') && (
+                <input style={campo} type="number" min="1" placeholder="Cantidad de encuentros" value={encuentros} onChange={(e) => setEncuentros(e.target.value)} />
+              )}
+              {tipo === 'taller' && (
+                <input style={campo} type="number" min="0.5" step="0.5" placeholder="Horas por encuentro" value={duracionEncuentroHoras} onChange={(e) => setDuracionEncuentroHoras(e.target.value)} />
+              )}
+              {tipo === 'curso' && (
+                <input style={campo} type="number" min="1" placeholder="Duración total en semanas" value={duracionTotalSemanas} onChange={(e) => setDuracionTotalSemanas(e.target.value)} />
+              )}
+              {(tipo === 'taller' || formato === 'en-vivo') && (
+                <>
+                  <select style={campo} value={tipoInicio} onChange={(e) => setTipoInicio(e.target.value)}>
+                    <option value="a-confirmar">Inicio a confirmar</option>
+                    <option value="fecha">Fecha de inicio definida</option>
+                  </select>
+                  {tipoInicio === 'fecha' ? (
+                    <input style={campo} type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />
+                  ) : (
+                    <input style={campo} placeholder="Mes previsto, ej: marzo 2027" maxLength={40} value={mesPrevisto} onChange={(e) => setMesPrevisto(e.target.value)} />
+                  )}
+                  <input style={campo} type="number" min="1" placeholder="Cupo máximo (opcional)" value={cupoMax} onChange={(e) => setCupoMax(e.target.value)} />
+                </>
+              )}
+            </>
+          )}
 
           <select
             style={campo}
