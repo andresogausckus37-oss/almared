@@ -231,7 +231,6 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
             const doc = await db.collection('publicacionesPausa').findOne({ _id: new ObjectId(partes[2]) })
             return { ok: true, cantidad: doc.compartidos || 1 }
           }
-          if (partes.length === 4 && partes[3] === 'respuestas') {
           
           if (partes.length === 4 && partes[3] === 'respuestas') {
             if (!ObjectId.isValid(partes[2])) return { error: 'Publicación no válida', codigo: 400 }
