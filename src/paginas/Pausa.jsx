@@ -112,14 +112,17 @@ export default function Pausa() {
     } catch { setAviso('No se pudo conectar. Probá de nuevo.') }
   }
 
-  async function compartir(p) {
+    async function compartir(p) {
+    if (!usuario) { setAviso('Para compartir, creá tu cuenta o ingresá desde Mi camino.'); return }
     const texto = `"${p.texto}" — ${p.autorNombre}`
     try {
-      if (navigator.share) await navigator.share({ title: 'AlmaRed · Pausa', text: texto, url: window.location.href })
-      else { await navigator.clipboard.writeText(`${texto} ${window.location.href}`); setAviso('Copiado para compartir.') }
       const r = await fetch(`/api/pausa/${p._id}/compartir`, { method: 'POST' })
       const datos = await r.json()
       if (datos.ok) setPublicaciones((lista) => lista.map((x) => x._id === p._id ? { ...x, compartidos: datos.cantidad } : x))
+    } catch {}
+    try {
+      if (navigator.share) await navigator.share({ title: 'AlmaRed · Pausa', text: texto, url: window.location.href })
+      else { await navigator.clipboard.writeText(`${texto} ${window.location.href}`); setAviso('Copiado para compartir.') }
     } catch {}
   }
 
