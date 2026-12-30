@@ -245,7 +245,7 @@ export default function Pausa() {
               </button>
               <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'guardar')}>
                 <span>{p.guardada ? '🔖' : '☆'}</span>
-                {p.guardada ? 'Guardada' : 'Guardar'}{p.esPropia && p.guardadas ? ` · ${p.guardadas}` : ''}
+                {p.guardada ? 'Guardada' : 'Guardar'} · {p.guardadas || 0}
               </button>
               <button type="button" style={botonReaccion} onClick={() => compartir(p)}>
                 <span>↗</span> Compartir{p.compartidos ? ` · ${p.compartidos}` : ''}
