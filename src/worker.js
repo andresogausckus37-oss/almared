@@ -213,6 +213,26 @@ export default {
           const usuario = await usuarioDePedido(db, request)
           if (!usuario) return { error: 'Necesitás una cuenta para participar', codigo: 401 }
           if (usuario.estado !== 'activa') return { error: 'Tu cuenta está suspendida', codigo: 403 }
+
+if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
+      try {
+        const partes = url.pathname.split('/').filter(Boolean)
+        const datos = await request.json().catch(() => ({}))
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta para participar', codigo: 401 }
+          if (usuario.estado !== 'activa') return { error: 'Tu cuenta está suspendida', codigo: 403 }
+          if (partes.length === 4 && partes[3] === 'compartir') {
+            if (!ObjectId.isValid(partes[2])) return { error: 'Publicación no válida', codigo: 400 }
+            const r = await db.collection('publicacionesPausa').updateOne(
+              { _id: new ObjectId(partes[2]), estado: 'aprobada' },
+              { $inc: { compartidos: 1 } })
+            if (!r.matchedCount) return { error: 'Publicación no encontrada', codigo: 404 }
+            const doc = await db.collection('publicacionesPausa').findOne({ _id: new ObjectId(partes[2]) })
+            return { ok: true, cantidad: doc.compartidos || 1 }
+          }
+          if (partes.length === 4 && partes[3] === 'respuestas') {
+          
           if (partes.length === 4 && partes[3] === 'respuestas') {
             if (!ObjectId.isValid(partes[2])) return { error: 'Publicación no válida', codigo: 400 }
             const texto = (datos.texto || '').trim()
