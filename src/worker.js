@@ -163,6 +163,47 @@ export default {
       }
     }    
 
+        if (url.pathname === '/api/mi-camino/pausa' && request.method === 'GET') {
+      try {
+        const datos = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+
+          const mias = await db.collection('publicacionesPausa')
+            .find({ autorId: usuario._id }).sort({ creadoEn: -1 }).limit(50).toArray()
+          const idsMias = mias.map((p) => p._id)
+          const reacciones = idsMias.length
+            ? await db.collection('reaccionesPausa').find({ publicacionId: { $in: idsMias }, respuestaId: null }).toArray()
+            : []
+          const contar = (p, tipo) => reacciones.filter(
+            (r) => r.publicacionId.toString() === p._id.toString() && r.tipo === tipo).length
+
+          const misGuardadas = await db.collection('reaccionesPausa')
+            .find({ usuarioId: usuario._id, tipo: 'guardar', respuestaId: null })
+            .sort({ _id: -1 }).limit(50).toArray()
+          const idsGuardadas = misGuardadas.map((r) => r.publicacionId)
+          const guardadas = idsGuardadas.length
+            ? await db.collection('publicacionesPausa')
+                .find({ _id: { $in: idsGuardadas }, estado: 'aprobada' }).toArray()
+            : []
+          const orden = new Map(idsGuardadas.map((id, i) => [id.toString(), i]))
+          guardadas.sort((a, b) => orden.get(a._id.toString()) - orden.get(b._id.toString()))
+
+          return {
+            misPublicaciones: mias.map((p) => ({
+              _id: p._id.toString(), tipo: p.tipo, texto: p.texto, estado: p.estado,
+              creadoEn: p.creadoEn, meResuena: contar(p, 'me-resuena'),
+              guardadas: contar(p, 'guardar'), compartidos: p.compartidos || 0
+            })),
+            guardadas: guardadas.map((p) => ({
+              _id: p._id.toString(), autorNombre: p.autorNombre, tipo: p.tipo, texto: p.texto
+            }))
+          }
+        })
+        if (datos.error) return Response.json({ ok: false, error: datos.error }, { status: datos.codigo })
+        return Response.json({ ok: true, ...datos })
+      } catch (error) { return Response.json({ ok: false, error: error.message }, { status: 500 }) }
+    }
 
         if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
       try {
