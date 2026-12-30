@@ -14,6 +14,97 @@ const campo = {
   background: 'var(--blanco)'
 }
 
+const ESTADOS = {
+  pendiente: 'En revisión',
+  aprobada: 'Publicada',
+  rechazada: 'No aprobada',
+  oculta: 'Oculta'
+}
+
+function MiPausa() {
+  const [misPublicaciones, setMisPublicaciones] = useState([])
+  const [guardadas, setGuardadas] = useState([])
+  const [cargando, setCargando] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/mi-camino/pausa')
+      .then((r) => r.json())
+      .then((datos) => {
+        if (datos.ok) {
+          setMisPublicaciones(datos.misPublicaciones)
+          setGuardadas(datos.guardadas)
+        }
+      })
+      .finally(() => setCargando(false))
+  }, [])
+
+  async function quitarGuardada(p) {
+    try {
+      const r = await fetch(`/api/pausa/${p._id}/reaccion`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo: 'guardar' })
+      })
+      const datos = await r.json()
+      if (datos.ok && !datos.activa) {
+        setGuardadas((lista) => lista.filter((x) => x._id !== p._id))
+      }
+    } catch {}
+  }
+
+  const tarjeta = {
+    background: 'var(--blanco)', border: '1px solid var(--turquesa-suave)',
+    borderRadius: '14px', padding: '16px'
+  }
+
+  if (cargando) return <p style={{ marginTop: '24px' }}>Cargando tu Pausa…</p>
+
+  return (
+    <>
+      <h3 style={{ color: 'var(--turquesa)', marginTop: '28px' }}>Mis publicaciones</h3>
+      {misPublicaciones.length === 0 ? (
+        <p style={{ marginTop: '8px' }}>Todavía no publicaste en Pausa.</p>
+      ) : (
+        <div style={{ display: 'grid', gap: '12px', marginTop: '12px' }}>
+          {misPublicaciones.map((p) => (
+            <article key={p._id} style={tarjeta}>
+              <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>
+                {p.tipo} · {ESTADOS[p.estado] || p.estado}
+              </p>
+              <p style={{ marginTop: '6px' }}>{p.texto}</p>
+              <p style={{ marginTop: '10px', fontSize: '0.9rem', color: 'var(--turquesa)' }}>
+                ♥ Me resuena {p.meResuena} · ☆ Guardadas {p.guardadas} · ↗ Compartidos {p.compartidos}
+              </p>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <h3 style={{ color: 'var(--turquesa)', marginTop: '28px' }}>Guardadas</h3>
+      {guardadas.length === 0 ? (
+        <p style={{ marginTop: '8px' }}>Todavía no guardaste publicaciones.</p>
+      ) : (
+        <div style={{ display: 'grid', gap: '12px', marginTop: '12px' }}>
+          {guardadas.map((p) => (
+            <article key={p._id} style={tarjeta}>
+              <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>
+                {p.autorNombre} · {p.tipo}
+              </p>
+              <p style={{ marginTop: '6px' }}>{p.texto}</p>
+              <button
+                type="button"
+                onClick={() => quitarGuardada(p)}
+                style={{ marginTop: '10px', color: 'var(--turquesa)', fontWeight: 600, fontSize: '0.9rem' }}
+              >
+                Quitar de guardadas
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
 export default function MiCamino() {
   const [usuario, setUsuario] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -79,10 +170,11 @@ export default function MiCamino() {
         <h2 style={{ color: 'var(--turquesa)', fontSize: '1.2rem' }}>Mi camino</h2>
         <p style={{ marginTop: '12px' }}>Hola, {usuario.nombre}.</p>
         <p style={{ marginTop: '4px' }}>{usuario.email}</p>
-                <PerfilTerapeuta />
-                <MisSesiones />
-                {usuario.esAdmin && <Moderacion />}
-                {usuario.esAdmin && <ModeracionSesiones />}
+        <MiPausa />
+        <PerfilTerapeuta />
+        <MisSesiones />
+        {usuario.esAdmin && <Moderacion />}
+        {usuario.esAdmin && <ModeracionSesiones />}
         <button
           onClick={salir}
           style={{
