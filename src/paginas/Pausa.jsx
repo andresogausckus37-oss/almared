@@ -248,7 +248,7 @@ export default function Pausa() {
                 {p.guardada ? 'Guardada' : 'Guardar'} · {p.guardadas || 0}
               </button>
               <button type="button" style={botonReaccion} onClick={() => compartir(p)}>
-                <span>↗</span> Compartir{p.compartidos ? ` · ${p.compartidos}` : ''}
+                <span>↗</span> Compartir · {p.compartidos || 0}
               </button>
             </div>
 
