@@ -112,7 +112,7 @@ export default function Pausa() {
     } catch { setAviso('No se pudo conectar. Probá de nuevo.') }
   }
 
-    async function compartir(p) {
+  async function compartir(p) {
     if (!usuario) { setAviso('Para compartir, creá tu cuenta o ingresá desde Mi camino.'); return }
     const texto = `"${p.texto}" — ${p.autorNombre}`
     try {
@@ -244,14 +244,14 @@ export default function Pausa() {
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
               <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'me-resuena')}>
                 <span style={{ display: 'inline-block', animation: vibrando === p._id ? 'resuena 0.65s ease' : 'none', color: p.meResuena?.yo ? '#C99A3C' : 'inherit' }}>{p.meResuena?.yo ? '♥' : '♡'}</span>
-                Me resuena{p.meResuena?.cantidad ? ` · ${p.meResuena.cantidad}` : ''}
+                Me resuena
               </button>
               <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'guardar')}>
                 <span>{p.guardada ? '🔖' : '☆'}</span>
-                {p.guardada ? 'Guardada' : 'Guardar'} · {p.guardadas || 0}
+                {p.guardada ? 'Guardada' : 'Guardar'}
               </button>
               <button type="button" style={botonReaccion} onClick={() => compartir(p)}>
-                <span>↗</span> Compartir · {p.compartidos || 0}
+                <span>↗</span> Compartir
               </button>
             </div>
 
@@ -263,7 +263,7 @@ export default function Pausa() {
                     <p style={{ marginTop: '4px' }}>{r.texto}</p>
                     <button type="button" style={{ ...botonReaccion, marginTop: '8px' }} onClick={() => reaccionarRespuesta(p, r)}>
                       <span style={{ display: 'inline-block', animation: vibrando === r._id ? 'resuena 0.65s ease' : 'none', color: r.meResuena?.yo ? '#C99A3C' : 'inherit' }}>{r.meResuena?.yo ? '♥' : '♡'}</span>
-                      Me resuena{r.meResuena?.cantidad ? ` · ${r.meResuena.cantidad}` : ''}
+                      Me resuena
                     </button>
                   </div>
                 ))}
