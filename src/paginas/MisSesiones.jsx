@@ -415,8 +415,8 @@ export default function MisSesiones() {
               Cuanto más tiempo lo destacás, menor es el valor por día. El valor se arregla por chat.
             </p>
             <p style={{ marginTop: '14px', fontSize: '0.9rem', background: 'var(--blanco)', borderRadius: '12px', padding: '12px' }}>
-              “Hola, quiero destacar mi {TIPO_DE[servicioDestacar.tipo]} “{servicioDestacar.titulo}” en Destacados de {SECCION_DE[servicioDestacar.tipo]} por {diasDestacado} días.”
-            </p>
+  “Hola, quiero destacar mi {TIPO_DE[servicioDestacar.tipo]} “{servicioDestacar.titulo}” en {SECCION_DE[servicioDestacar.tipo]} Destacados por {diasDestacado} días.”
+</p>
             {avisoDestacado && <p style={{ marginTop: '12px', color: 'var(--turquesa)', fontWeight: 600 }}>{avisoDestacado}</p>}
             <button
               type="button"
