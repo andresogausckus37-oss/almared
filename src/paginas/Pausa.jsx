@@ -1,0 +1,286 @@
+import { useEffect, useState } from 'react'
+
+const FONDOS = {
+  espiritualidad: '#E7E0F2',
+  calma: '#BFE8E2',
+  energia: '#F7E3B8',
+  naturaleza: '#E3EBDA',
+  tarot: '#EADCF0',
+  meditacion: '#DCE9F2',
+  reiki: '#F2E4DC',
+  yoga: '#E8EEDC',
+  constelaciones: '#E0E4F2',
+  vacia: '#FFFFFF'
+}
+
+const campo = {
+  width: '100%',
+  padding: '12px',
+  borderRadius: '10px',
+  border: '1px solid var(--turquesa-suave)',
+  fontSize: '1rem',
+  fontFamily: 'inherit',
+  background: 'var(--blanco)'
+}
+
+export default function Pausa() {
+  const [publicaciones, setPublicaciones] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [usuario, setUsuario] = useState(null)
+  const [tipo, setTipo] = useState('frase')
+  const [plantilla, setPlantilla] = useState('calma')
+  const [texto, setTexto] = useState('')
+  const [mensaje, setMensaje] = useState('')
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [respuestasTexto, setRespuestasTexto] = useState({})
+  const [vibrando, setVibrando] = useState('')
+  const [aviso, setAviso] = useState('')
+
+  useEffect(() => {
+    fetch('/api/pausa')
+      .then((r) => r.json())
+      .then((datos) => {
+        if (datos.ok) setPublicaciones(datos.publicaciones)
+      })
+      .finally(() => setCargando(false))
+
+    fetch('/api/cuentas/yo')
+      .then((r) => r.json())
+      .then((datos) => {
+        if (datos.ok) setUsuario(datos.usuario)
+      })
+  }, [])
+
+  async function publicar(e) {
+    e.preventDefault()
+    setError('')
+    setMensaje('')
+    setEnviando(true)
+    try {
+      const respuesta = await fetch('/api/pausa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo, plantilla, texto })
+      })
+      const datos = await respuesta.json()
+      if (!datos.ok) {
+        setError(datos.error)
+        return
+      }
+      setTexto('')
+      setMensaje('Gracias por compartir. Tu publicación quedó en revisión.')
+    } catch {
+      setError('No se pudo conectar. Probá de nuevo.')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  async function reaccionar(p, tipo) {
+    if (!usuario) { setAviso('Para reaccionar, creá tu cuenta o ingresá desde Mi camino.'); return }
+    if (tipo === 'me-resuena') {
+      setVibrando(p._id)
+      setTimeout(() => setVibrando(''), 650)
+    }
+    try {
+      const r = await fetch(`/api/pausa/${p._id}/reaccion`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo })
+      })
+      const datos = await r.json()
+      if (!datos.ok) { setAviso(datos.error); return }
+      setPublicaciones((lista) => lista.map((x) => x._id !== p._id ? x : tipo === 'me-resuena'
+        ? { ...x, meResuena: { cantidad: datos.cantidad, yo: datos.activa } }
+        : { ...x, guardada: datos.activa }))
+    } catch { setAviso('No se pudo conectar. Probá de nuevo.') }
+  }
+
+  async function reaccionarRespuesta(p, respuesta) {
+    if (!usuario) { setAviso('Para reaccionar, creá tu cuenta o ingresá desde Mi camino.'); return }
+    setVibrando(respuesta._id)
+    setTimeout(() => setVibrando(''), 650)
+    try {
+      const r = await fetch(`/api/pausa/respuestas/${respuesta._id}/reaccion`, { method: 'POST' })
+      const datos = await r.json()
+      if (!datos.ok) { setAviso(datos.error); return }
+      setPublicaciones((lista) => lista.map((x) => x._id !== p._id ? x : {
+        ...x,
+        respuestas: x.respuestas.map((y) => y._id === respuesta._id
+          ? { ...y, meResuena: { cantidad: datos.cantidad, yo: datos.activa } } : y)
+      }))
+    } catch { setAviso('No se pudo conectar. Probá de nuevo.') }
+  }
+
+  async function compartir(p) {
+    const texto = `"${p.texto}" — ${p.autorNombre} en AlmaRed`
+    try {
+      if (navigator.share) await navigator.share({ title: 'AlmaRed · Pausa', text: texto, url: window.location.href })
+      else { await navigator.clipboard.writeText(`${texto} ${window.location.href}`); setAviso('Copiado para compartir.') }
+    } catch {}
+  }
+
+  async function responder(e, p) {
+    e.preventDefault()
+    const texto = (respuestasTexto[p._id] || '').trim()
+    if (!texto) return
+    try {
+      const r = await fetch(`/api/pausa/${p._id}/respuestas`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texto })
+      })
+      const datos = await r.json()
+      if (!datos.ok) { setAviso(datos.error); return }
+      setRespuestasTexto((v) => ({ ...v, [p._id]: '' }))
+      setPublicaciones((lista) => lista.map((x) => x._id === p._id
+        ? { ...x, respuestas: [...(x.respuestas || []), datos.respuesta] } : x))
+    } catch { setAviso('No se pudo conectar. Probá de nuevo.') }
+  }
+
+  const botonReaccion = {
+    display: 'inline-flex', alignItems: 'center', gap: '6px',
+    background: 'rgba(255,255,255,0.65)', border: 'none', borderRadius: '999px',
+    padding: '7px 12px', fontFamily: 'inherit', fontSize: '0.9rem',
+    color: 'var(--turquesa)', cursor: 'pointer'
+  }
+
+
+  return (
+    <main style={{ flex: 1, padding: '24px 20px' }}>
+      <h2 style={{ color: 'var(--turquesa)', fontSize: '1.2rem' }}>Pausa</h2>
+      <p style={{ marginTop: '4px' }}>Este es tu momento de pausa.</p>
+      <style>{`@keyframes resuena { 0%{transform:scale(1)} 30%{transform:scale(1.45)} 55%{transform:scale(0.9)} 75%{transform:scale(1.2)} 100%{transform:scale(1)} }`}</style>
+      {aviso && <p style={{ marginTop: '12px', color: 'var(--turquesa)', fontWeight: 600 }}>{aviso}</p>}
+
+      {usuario ? (
+        <form
+          onSubmit={publicar}
+          style={{ display: 'grid', gap: '12px', marginTop: '20px' }}
+        >
+          <p>
+            Compartí algo que te haya hecho bien. Para buscar terapeuta, usá
+            Explorar. Podés publicar una vez por día.
+          </p>
+          <select style={campo} value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            <option value="frase">Frase</option>
+            <option value="reflexion">Reflexión</option>
+            <option value="practica">Práctica</option>
+            <option value="tip">Tip</option>
+            <option value="pregunta">Pregunta</option>
+          </select>
+          <select
+            style={campo}
+            value={plantilla}
+            onChange={(e) => setPlantilla(e.target.value)}
+          >
+            <option value="espiritualidad">Espiritualidad</option>
+            <option value="calma">Calma</option>
+            <option value="energia">Energía</option>
+            <option value="naturaleza">Naturaleza</option>
+            <option value="tarot">Tarot</option>
+            <option value="meditacion">Meditación</option>
+            <option value="reiki">Reiki</option>
+            <option value="yoga">Yoga</option>
+            <option value="constelaciones">Constelaciones familiares</option>
+            <option value="vacia">Vacía</option>
+          </select>
+          <textarea
+            style={{ ...campo, minHeight: '110px', resize: 'vertical' }}
+            placeholder="Escribí tu publicación…"
+            maxLength={500}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+          />
+          {error && <p style={{ color: '#B3261E' }}>{error}</p>}
+          {mensaje && <p style={{ color: 'var(--turquesa)', fontWeight: 600 }}>{mensaje}</p>}
+          <button
+            type="submit"
+            disabled={enviando}
+            style={{
+              background: 'var(--turquesa)',
+              color: 'var(--crema)',
+              padding: '13px',
+              borderRadius: '999px',
+              fontWeight: 600,
+              fontSize: '1rem'
+            }}
+          >
+            {enviando ? 'Un momento…' : 'Publicar en Pausa'}
+          </button>
+        </form>
+      ) : (
+        <p style={{ marginTop: '16px' }}>
+          Para publicar, creá tu cuenta o ingresá desde Mi camino.
+        </p>
+      )}
+
+      {cargando && <p style={{ marginTop: '24px' }}>Cargando…</p>}
+
+      {!cargando && publicaciones.length === 0 && (
+        <p style={{ marginTop: '24px' }}>Todavía no hay publicaciones.</p>
+      )}
+
+      <div style={{ display: 'grid', gap: '14px', marginTop: '24px' }}>
+        {publicaciones.map((p) => (
+          <article
+            key={p._id}
+            style={{
+              background: FONDOS[p.plantilla] || '#FFFFFF',
+              borderRadius: '14px',
+              padding: '18px'
+            }}
+          >
+            <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>
+              {p.autorNombre} · {p.tipo}
+            </p>
+            <p style={{ marginTop: '8px' }}>{p.texto}</p>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
+              <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'me-resuena')}>
+                <span style={{ display: 'inline-block', animation: vibrando === p._id ? 'resuena 0.65s ease' : 'none', color: p.meResuena?.yo ? '#C99A3C' : 'inherit' }}>{p.meResuena?.yo ? '♥' : '♡'}</span>
+                Me resuena{p.meResuena?.cantidad ? ` · ${p.meResuena.cantidad}` : ''}
+              </button>
+              <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'guardar')}>
+                <span>{p.guardada ? '🔖' : '☆'}</span>
+                {p.guardada ? 'Guardada' : 'Guardar'}
+              </button>
+              <button type="button" style={botonReaccion} onClick={() => compartir(p)}>
+                <span>↗</span> Compartir
+              </button>
+            </div>
+
+            {p.respuestas?.length > 0 && (
+              <div style={{ display: 'grid', gap: '10px', marginTop: '16px' }}>
+                {p.respuestas.map((r) => (
+                  <div key={r._id} style={{ background: 'rgba(255,255,255,0.65)', borderRadius: '12px', padding: '12px' }}>
+                    <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>{r.autorNombre}</p>
+                    <p style={{ marginTop: '4px' }}>{r.texto}</p>
+                    <button type="button" style={{ ...botonReaccion, marginTop: '8px' }} onClick={() => reaccionarRespuesta(p, r)}>
+                      <span style={{ display: 'inline-block', animation: vibrando === r._id ? 'resuena 0.65s ease' : 'none', color: r.meResuena?.yo ? '#C99A3C' : 'inherit' }}>{r.meResuena?.yo ? '♥' : '♡'}</span>
+                      Me resuena{r.meResuena?.cantidad ? ` · ${r.meResuena.cantidad}` : ''}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {p.tipo === 'pregunta' && usuario && !p.esPropia && !p.respuestas?.some((r) => r.esPropia) && (
+              <form onSubmit={(e) => responder(e, p)} style={{ display: 'grid', gap: '8px', marginTop: '14px' }}>
+                <textarea
+                  style={{ ...campo, minHeight: '80px', resize: 'vertical' }}
+                  placeholder="Respondé desde tu experiencia, sin contactos ni enlaces…"
+                  maxLength={500}
+                  value={respuestasTexto[p._id] || ''}
+                  onChange={(e) => setRespuestasTexto((v) => ({ ...v, [p._id]: e.target.value }))}
+                />
+                <button type="submit" style={{ background: 'var(--turquesa)', color: 'var(--crema)', padding: '11px', borderRadius: '999px', fontWeight: 600, fontSize: '1rem', border: 'none' }}>
+                  Responder
+                </button>
+              </form>
+            )}
+          </article>
+        ))}
+      </div>
+    </main>
+  )
+}
