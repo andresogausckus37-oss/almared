@@ -54,13 +54,12 @@ export default function MisSesiones() {
   const [precio, setPrecio] = useState('')
   const [moneda, setMoneda] = useState('ARS')
   const [modalidad, setModalidad] = useState('online')
-    const [dias, setDias] = useState([])
-  const [desde, setDesde] = useState('08:00')
-  const [hasta, setHasta] = useState('20:00')
-  const [descansoMin, setDescansoMin] = useState(15)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [servicioDestacar, setServicioDestacar] = useState(null)
+  const [diasDestacado, setDiasDestacado] = useState(14)
+  const [avisoDestacado, setAvisoDestacado] = useState('')
 
   function cargarSesiones() {
     fetch('/api/servicios/mios')
@@ -108,13 +107,7 @@ export default function MisSesiones() {
           tipoPrecio,
           precio: tipoPrecio === 'a-convenir' ? '' : precio,
           moneda,
-                    modalidad,
-          dias,
-          desde,
-          hasta,
-          horaDesde: desde,
-          horaHasta: hasta,
-          descansoMin
+          modalidad
         })
       })
       const datos = await respuesta.json()
@@ -139,6 +132,9 @@ export default function MisSesiones() {
     await fetch(`/api/servicios/${id}`, { method: 'DELETE' })
     cargarSesiones()
   }
+
+  const SECCION_DE = { sesion: 'Sesiones', taller: 'Talleres', curso: 'Cursos' }
+  const TIPO_DE = { sesion: 'sesión', taller: 'taller', curso: 'curso' }
 
   if (perfil === undefined) return null
 
@@ -178,13 +174,29 @@ export default function MisSesiones() {
             {s.estado === 'aprobado' && 'Visible en Explorar'}
             {s.estado === 'en-revision' && 'En revisión'}
             {s.estado === 'rechazado' && 'No aprobada'}
+            {s.destacadoHasta && new Date(s.destacadoHasta) > new Date() && (
+              <span style={{ color: '#C99A3C' }}>
+                {' '}· ⭐ Destacado hasta el {new Date(s.destacadoHasta).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })}
+              </span>
+            )}
           </p>
-          <button
-            onClick={() => borrar(s.id)}
-            style={{ marginTop: '10px', color: '#B3261E', fontWeight: 600 }}
-          >
-            Borrar
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '12px' }}>
+            {s.estado === 'aprobado' ? (
+              <button
+                type="button"
+                onClick={() => { setServicioDestacar(s); setDiasDestacado(14); setAvisoDestacado('') }}
+                style={{ border: '1px solid #C99A3C', color: '#9A7422', background: '#FBF3DF', padding: '8px 14px', borderRadius: '999px', fontWeight: 700, fontSize: '0.9rem', fontFamily: 'inherit', cursor: 'pointer' }}
+              >
+                ⭐ {s.destacadoHasta && new Date(s.destacadoHasta) > new Date() ? 'Extender destacado' : 'Destacar en Explorar'}
+              </button>
+            ) : <span />}
+            <button
+              onClick={() => borrar(s.id)}
+              style={{ color: '#B3261E', fontWeight: 600 }}
+            >
+              Borrar
+            </button>
+          </div>
         </article>
       ))}
 
@@ -261,53 +273,6 @@ export default function MisSesiones() {
               </option>
             ))}
           </select>
-          )}
-
-                    {tipo === 'sesion' && (
-            <div>
-              <p style={{ fontWeight: 600, marginBottom: '8px' }}>Disponibilidad</p>
-              <p style={{ marginBottom: '8px' }}>Días de atención</p>
-              <div style={{ display: 'grid', gap: '8px' }}>
-                {[
-                  ['lunes', 'Lunes'],
-                  ['martes', 'Martes'],
-                  ['miercoles', 'Miércoles'],
-                  ['jueves', 'Jueves'],
-                  ['viernes', 'Viernes'],
-                  ['sabado', 'Sábado'],
-                  ['domingo', 'Domingo']
-                ].map(([valor, nombre]) => (
-                  <label key={valor} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                    <input
-                      type="checkbox"
-                      checked={dias.includes(valor)}
-                      onChange={(e) =>
-                        setDias(e.target.checked ? [...dias, valor] : dias.filter((d) => d !== valor))
-                      }
-                    />
-                    {nombre}
-                  </label>
-                ))}
-              </div>
-              <div style={{ display: 'flex', gap: '10px', marginTop: '14px' }}>
-                <label style={{ flex: 1 }}>
-                  Desde
-                  <input style={campo} type="time" value={desde} onChange={(e) => setDesde(e.target.value)} />
-                </label>
-                <label style={{ flex: 1 }}>
-                  Hasta
-                  <input style={campo} type="time" value={hasta} onChange={(e) => setHasta(e.target.value)} />
-                </label>
-              </div>
-              <p style={{ margin: '14px 0 8px' }}>Descanso entre sesiones</p>
-              <select style={campo} value={descansoMin} onChange={(e) => setDescansoMin(Number(e.target.value))}>
-                {[0, 15, 30, 45, 60].map((m) => (
-                  <option key={m} value={m}>
-                    {m === 0 ? 'Sin descanso' : `${m} minutos`}
-                  </option>
-                ))}
-              </select>
-            </div>
           )}
 
           {tipo !== 'sesion' && (
@@ -416,6 +381,52 @@ export default function MisSesiones() {
             {enviando ? 'Un momento…' : 'Enviar a revisión'}
           </button>
         </form>
+      )}
+
+      {servicioDestacar && (
+        <div onClick={() => setServicioDestacar(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(11,85,96,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 60 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ position: 'relative', width: '100%', maxWidth: '480px', background: 'var(--crema)', borderRadius: '16px', padding: '22px' }}>
+            <button type="button" onClick={() => setServicioDestacar(null)} aria-label="Cerrar" style={{ position: 'absolute', top: '10px', right: '10px', width: '36px', height: '36px', borderRadius: '999px', border: 'none', background: 'rgba(11,85,96,0.1)', color: 'var(--turquesa)', fontSize: '1.1rem', fontWeight: 700, cursor: 'pointer' }}>×</button>
+            <h3 style={{ color: 'var(--turquesa)', fontSize: '1.1rem', paddingRight: '36px' }}>
+              Destacar “{servicioDestacar.titulo}”
+            </h3>
+            <p style={{ marginTop: '10px' }}>
+              Tu {TIPO_DE[servicioDestacar.tipo]} aparece en la sección <strong>Destacados de {SECCION_DE[servicioDestacar.tipo]}</strong> de Explorar, separada de la lista común y antes que el resto, con la marca ⭐ Destacado.
+            </p>
+            <p style={{ marginTop: '16px', fontWeight: 600 }}>¿Por cuánto tiempo?</p>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+              {[7, 14, 30].map((dias) => (
+                <button
+                  key={dias}
+                  type="button"
+                  onClick={() => setDiasDestacado(dias)}
+                  style={{
+                    flex: 1, padding: '10px', borderRadius: '999px', fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer',
+                    border: diasDestacado === dias ? '2px solid #C99A3C' : '1px solid var(--turquesa-suave)',
+                    background: diasDestacado === dias ? '#FBF3DF' : 'var(--blanco)',
+                    color: diasDestacado === dias ? '#9A7422' : 'var(--turquesa)'
+                  }}
+                >
+                  {dias} días
+                </button>
+              ))}
+            </div>
+            <p style={{ marginTop: '10px', fontSize: '0.9rem', opacity: 0.85 }}>
+              Cuanto más tiempo lo destacás, menor es el precio por día. El precio se arregla por chat.
+            </p>
+            <p style={{ marginTop: '14px', fontSize: '0.9rem', background: 'var(--blanco)', borderRadius: '12px', padding: '12px' }}>
+              “Hola, quiero destacar mi {TIPO_DE[servicioDestacar.tipo]} “{servicioDestacar.titulo}” en Destacados de {SECCION_DE[servicioDestacar.tipo]} por {diasDestacado} días.”
+            </p>
+            {avisoDestacado && <p style={{ marginTop: '12px', color: 'var(--turquesa)', fontWeight: 600 }}>{avisoDestacado}</p>}
+            <button
+              type="button"
+              onClick={() => setAvisoDestacado('Pronto vas a poder pedirlo desde acá, por el chat de AlmaRed.')}
+              style={{ marginTop: '16px', width: '100%', background: '#C99A3C', color: '#fff', padding: '13px', borderRadius: '999px', fontWeight: 700, fontSize: '1rem', border: 'none', fontFamily: 'inherit', cursor: 'pointer' }}
+            >
+              Quiero destacarlo
+            </button>
+          </div>
+        </div>
       )}
     </section>
   )
