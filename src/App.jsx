@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Pausa from './paginas/Pausa.jsx'
 import Explorar from './paginas/Explorar.jsx'
 import Voces from './paginas/Voces.jsx'
@@ -12,8 +12,68 @@ const SECCIONES = [
 ]
 
 export default function App() {
-  const publicacionDestacadaId = new URLSearchParams(window.location.search).get('publicacion')
+  const [publicacionDestacadaId, setPublicacionDestacadaId] = useState(() => new URLSearchParams(window.location.search).get('publicacion'))
+  const [notificaciones, setNotificaciones] = useState(null)
+  const [haySesion, setHaySesion] = useState(false)
+  const cargaRef = useRef(0)
+  const [panelAbierto, setPanelAbierto] = useState(false)
   const [seccion, setSeccion] = useState('pausa')
+  const [perfilTerapeutaId, setPerfilTerapeutaId] = useState(null)
+
+  useEffect(() => {
+    async function cargarNotificaciones() {
+      const carga = ++cargaRef.current
+      try {
+        const yo = await (await fetch('/api/cuentas/yo')).json()
+        if (carga !== cargaRef.current) return
+        setHaySesion(Boolean(yo.ok))
+        if (!yo.ok) { setNotificaciones(null); return }
+        const datos = await (await fetch('/api/notificaciones')).json()
+        if (carga !== cargaRef.current) return
+        if (datos.ok) setNotificaciones(datos)
+        else setNotificaciones((n) => n || { notificaciones: [], noLeidas: 0 })
+      } catch {}
+    }
+    cargarNotificaciones()
+    window.addEventListener('almared-sesion', cargarNotificaciones)
+    return () => window.removeEventListener('almared-sesion', cargarNotificaciones)
+  }, [seccion])
+
+  async function abrirPanel() {
+    setPanelAbierto(true)
+    try {
+      const r = await fetch('/api/notificaciones')
+      const datos = await r.json()
+      if (datos.ok) setNotificaciones(datos)
+      await fetch('/api/notificaciones/leidas', { method: 'POST' })
+      setNotificaciones((n) => n ? { ...n, noLeidas: 0 } : n)
+    } catch {}
+  }
+
+  function tocarNotificacion(n) {
+    setPanelAbierto(false)
+    if (n.publicacionId) {
+      setPublicacionDestacadaId(n.publicacionId)
+      setSeccion('pausa')
+    } else if (n.actorTerapeutaId) {
+      verPerfil(n.actorTerapeutaId)
+    }
+  }
+
+  function textoNotificacion(n) {
+    const cita = n.texto ? ` “${n.texto.length > 50 ? n.texto.slice(0, 50) + '…' : n.texto}”` : ''
+    if (n.tipo === 'respuesta-pregunta') return `${n.actorNombre} respondió tu pregunta${cita}`
+    if (n.tipo === 'me-resuena-publicacion') return n.personas > 1 ? `${n.personas} personas resonaron con tu publicación${cita}` : `${n.actorNombre} resonó con tu publicación${cita}`
+    if (n.tipo === 'me-resuena-respuesta') return n.personas > 1 ? `${n.personas} personas resonaron con tu respuesta${cita}` : `${n.actorNombre} resonó con tu respuesta${cita}`
+    if (n.tipo === 'nuevo-seguidor') return `${n.actorNombre} empezó a seguirte`
+    if (n.tipo === 'publicacion-aprobada') return `Tu publicación ya está en Pausa${cita}`
+    return 'Tenés una notificación'
+  }
+
+  function verPerfil(id) {
+    setPerfilTerapeutaId(id)
+    setSeccion('explorar')
+  }
 
   return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
@@ -26,16 +86,58 @@ export default function App() {
           borderBottomRightRadius: '50% 24px'
         }}
       >
-        <h1 style={{ fontSize: '1.4rem', fontWeight: 700 }}>AlmaRed</h1>
-        <p style={{ opacity: 0.9, fontSize: '0.95rem' }}>
-          Un espacio para volver a mirarte
-        </p>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <div>
+            <h1 style={{ fontSize: '1.4rem', fontWeight: 700 }}>AlmaRed</h1>
+            <p style={{ opacity: 0.9, fontSize: '0.95rem' }}>
+              Un espacio para volver a mirarte
+            </p>
+          </div>
+          {haySesion && (
+            <button
+              type="button"
+              onClick={abrirPanel}
+              aria-label="Notificaciones"
+              style={{ position: 'relative', background: 'rgba(255,255,255,0.18)', border: 'none', borderRadius: '999px', width: '44px', height: '44px', fontSize: '1.25rem', cursor: 'pointer', flexShrink: 0 }}
+            >
+              🔔
+              {notificaciones?.noLeidas > 0 && (
+                <span style={{ position: 'absolute', top: '-4px', right: '-4px', background: '#C99A3C', color: '#fff', borderRadius: '999px', minWidth: '20px', height: '20px', fontSize: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 5px' }}>
+                  {notificaciones.noLeidas}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
       </header>
 
-            {seccion === 'pausa' && <Pausa publicacionDestacadaId={publicacionDestacadaId} />}
-      {seccion === 'explorar' && <Explorar />}
+            {seccion === 'pausa' && <Pausa publicacionDestacadaId={publicacionDestacadaId} limpiarDestacada={() => setPublicacionDestacadaId(null)} verPerfil={verPerfil} />}
+      {seccion === 'explorar' && <Explorar key={perfilTerapeutaId || 'explorar'} perfilInicialId={perfilTerapeutaId} />}
       {seccion === 'voces' && <Voces />}
       {seccion === 'mi-camino' && <MiCamino />}
+
+
+      {panelAbierto && (
+        <div onClick={() => setPanelAbierto(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(11,85,96,0.55)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '20px', zIndex: 60 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ position: 'relative', width: '100%', maxWidth: '520px', maxHeight: '85dvh', overflowY: 'auto', background: 'var(--crema)', borderRadius: '16px', padding: '20px' }}>
+            <button type="button" onClick={() => setPanelAbierto(false)} aria-label="Cerrar" style={{ position: 'absolute', top: '10px', right: '10px', width: '36px', height: '36px', borderRadius: '999px', border: 'none', background: 'rgba(11,85,96,0.1)', color: 'var(--turquesa)', fontSize: '1.1rem', fontWeight: 700, cursor: 'pointer' }}>×</button>
+            <h2 style={{ color: 'var(--turquesa)', fontSize: '1.15rem', marginBottom: '14px' }}>Notificaciones</h2>
+            {!notificaciones?.notificaciones?.length && <p>Todavía no tenés notificaciones.</p>}
+            <div style={{ display: 'grid', gap: '10px' }}>
+              {notificaciones?.notificaciones?.map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => tocarNotificacion(n)}
+                  style={{ textAlign: 'left', background: n.leida ? 'var(--blanco)' : '#E4F0ED', border: 'none', borderRadius: '12px', padding: '12px 14px', fontFamily: 'inherit', fontSize: '0.95rem', cursor: 'pointer', color: 'inherit' }}
+                >
+                  {textoNotificacion(n)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <nav
         style={{
@@ -49,7 +151,7 @@ export default function App() {
         {SECCIONES.map((s) => (
           <button
             key={s.id}
-            onClick={() => setSeccion(s.id)}
+            onClick={() => { setPerfilTerapeutaId(null); setSeccion(s.id) }}
             style={{
               fontSize: '0.85rem',
               fontWeight: seccion === s.id ? 700 : 500,
