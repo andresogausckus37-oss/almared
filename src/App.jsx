@@ -12,6 +12,7 @@ const SECCIONES = [
 ]
 
 export default function App() {
+  const publicacionDestacadaId = new URLSearchParams(window.location.search).get('publicacion')
   const [seccion, setSeccion] = useState('pausa')
 
   return (
@@ -31,7 +32,7 @@ export default function App() {
         </p>
       </header>
 
-            {seccion === 'pausa' && <Pausa />}
+            {seccion === 'pausa' && <Pausa publicacionDestacadaId={publicacionDestacadaId} />}
       {seccion === 'explorar' && <Explorar />}
       {seccion === 'voces' && <Voces />}
       {seccion === 'mi-camino' && <MiCamino />}
