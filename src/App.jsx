@@ -39,9 +39,11 @@ export default function App() {
       } catch {}
     }
     cargarNotificaciones()
+    const intervalo = setInterval(cargarNotificaciones, 4000)
     window.addEventListener('almared-sesion', cargarNotificaciones)
     window.addEventListener('focus', cargarNotificaciones)
     return () => {
+      clearInterval(intervalo)
       window.removeEventListener('almared-sesion', cargarNotificaciones)
       window.removeEventListener('focus', cargarNotificaciones)
     }
