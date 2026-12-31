@@ -188,6 +188,25 @@ export default function Pausa({ publicacionDestacadaId }) {
                       Me resuena
                     </button>
                   </div>
+                ))}
+              </div>
+            )}
+
+            {p.tipo === 'pregunta' && usuario && !p.esPropia && !p.respuestas?.some((r) => r.esPropia) && (
+              <form onSubmit={(e) => responder(e, p)} style={{ display: 'grid', gap: '8px', marginTop: '14px' }}>
+                <textarea
+                  style={{ ...campo, minHeight: '80px', resize: 'vertical' }}
+                  placeholder="Respondé desde tu experiencia, sin contactos ni enlaces…"
+                  maxLength={500}
+                  value={respuestasTexto[p._id] || ''}
+                  onChange={(e) => setRespuestasTexto((v) => ({ ...v, [p._id]: e.target.value }))}
+                />
+                <button type="submit" style={{ background: 'var(--turquesa)', color: 'var(--crema)', padding: '11px', borderRadius: '999px', fontWeight: 600, fontSize: '1rem', border: 'none' }}>
+                  Responder
+                </button>
+              </form>
+            )}
+          </article>
     )
   }
 
@@ -283,25 +302,6 @@ export default function Pausa({ publicacionDestacadaId }) {
 
       <div style={{ display: 'grid', gap: '14px', marginTop: '24px' }}>
         {publicaciones.map((p) => tarjeta(p))}
-              </div>
-            )}
-
-            {p.tipo === 'pregunta' && usuario && !p.esPropia && !p.respuestas?.some((r) => r.esPropia) && (
-              <form onSubmit={(e) => responder(e, p)} style={{ display: 'grid', gap: '8px', marginTop: '14px' }}>
-                <textarea
-                  style={{ ...campo, minHeight: '80px', resize: 'vertical' }}
-                  placeholder="Respondé desde tu experiencia, sin contactos ni enlaces…"
-                  maxLength={500}
-                  value={respuestasTexto[p._id] || ''}
-                  onChange={(e) => setRespuestasTexto((v) => ({ ...v, [p._id]: e.target.value }))}
-                />
-                <button type="submit" style={{ background: 'var(--turquesa)', color: 'var(--crema)', padding: '11px', borderRadius: '999px', fontWeight: 600, fontSize: '1rem', border: 'none' }}>
-                  Responder
-                </button>
-              </form>
-            )}
-          </article>
-        ))}
       </div>
 
       {modalAbierto && publicacionModal && (
