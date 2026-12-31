@@ -16,6 +16,7 @@ const campo = {
 
 const ESTADOS = {
   pendiente: 'En revisión',
+  'en-revision': 'En revisión',
   aprobada: 'Publicada',
   rechazada: 'No aprobada',
   oculta: 'Oculta'
@@ -72,7 +73,7 @@ function MiPausa() {
               </p>
               <p style={{ marginTop: '6px' }}>{p.texto}</p>
               <p style={{ marginTop: '10px', fontSize: '0.9rem', color: 'var(--turquesa)' }}>
-                ♥ Me resuena {p.meResuena} · ☆ Guardadas {p.guardadas} · ↗ Compartidos {p.compartidos}
+                ♥ Me resuena {p.meResuena} · ☆ Guardadas {p.guardadas} · ↗ Compartidos {p.compartidos}{p.tipo === 'pregunta' ? ` · 💬 Respuestas ${p.respuestas ?? 0}` : ''}
               </p>
             </article>
           ))}
@@ -143,6 +144,8 @@ export default function MiCamino() {
         return
       }
       setUsuario(datos.usuario)
+      window.dispatchEvent(new Event('almared-sesion'))
+      setTimeout(() => window.dispatchEvent(new Event('almared-sesion')), 500)
       setClave('')
     } catch {
       setError('No se pudo conectar. Probá de nuevo.')
@@ -154,6 +157,8 @@ export default function MiCamino() {
   async function salir() {
     await fetch('/api/cuentas/salir', { method: 'POST' })
     setUsuario(null)
+    window.dispatchEvent(new Event('almared-sesion'))
+      setTimeout(() => window.dispatchEvent(new Event('almared-sesion')), 500)
   }
 
   if (cargando) {
