@@ -28,15 +28,23 @@ export default function App() {
         if (carga !== cargaRef.current) return
         setHaySesion(Boolean(yo.ok))
         if (!yo.ok) { setNotificaciones(null); return }
-        const datos = await (await fetch('/api/notificaciones')).json()
-        if (carga !== cargaRef.current) return
-        if (datos.ok) setNotificaciones(datos)
-        else setNotificaciones((n) => n || { notificaciones: [], noLeidas: 0 })
+        for (let intento = 0; intento < 4; intento++) {
+          const datos = await (await fetch('/api/notificaciones')).json()
+          if (carga !== cargaRef.current) return
+          if (datos.ok) { setNotificaciones(datos); return }
+          await new Promise((r) => setTimeout(r, 700))
+          if (carga !== cargaRef.current) return
+        }
+        setNotificaciones((n) => n || { notificaciones: [], noLeidas: 0 })
       } catch {}
     }
     cargarNotificaciones()
     window.addEventListener('almared-sesion', cargarNotificaciones)
-    return () => window.removeEventListener('almared-sesion', cargarNotificaciones)
+    window.addEventListener('focus', cargarNotificaciones)
+    return () => {
+      window.removeEventListener('almared-sesion', cargarNotificaciones)
+      window.removeEventListener('focus', cargarNotificaciones)
+    }
   }, [seccion])
 
   async function abrirPanel() {
