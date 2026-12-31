@@ -23,7 +23,8 @@ const campo = {
   background: 'var(--blanco)'
 }
 
-export default function Pausa() {
+export default function Pausa({ publicacionDestacadaId }) {
+  const destacadaId = publicacionDestacadaId || new URLSearchParams(window.location.search).get('publicacion')
   const [publicaciones, setPublicaciones] = useState([])
   const [cargando, setCargando] = useState(true)
   const [usuario, setUsuario] = useState(null)
@@ -115,6 +116,7 @@ export default function Pausa() {
   async function compartir(p) {
     if (!usuario) { setAviso('Para compartir, creá tu cuenta o ingresá desde Mi camino.'); return }
     const texto = `"${p.texto}" — ${p.autorNombre}`
+    const enlace = `${window.location.origin}/?publicacion=${p._id}`
     try {
       const r = await fetch(`/api/pausa/${p._id}/compartir`, { method: 'POST' })
       const datos = await r.json()
@@ -122,8 +124,8 @@ export default function Pausa() {
       else setAviso('No se registró el compartido: ' + datos.error)
     } catch { setAviso('No se registró el compartido: sin conexión con el servidor') }
     try {
-      if (navigator.share) await navigator.share({ title: 'AlmaRed · Pausa', text: texto, url: window.location.href })
-      else { await navigator.clipboard.writeText(`${texto} ${window.location.href}`); setAviso('Copiado para compartir.') }
+      if (navigator.share) await navigator.share({ title: 'AlmaRed · Pausa', text: texto, url: enlace })
+      else { await navigator.clipboard.writeText(`${texto} ${enlace}`); setAviso('Copiado para compartir.') }
     } catch {}
   }
 
@@ -143,6 +145,16 @@ export default function Pausa() {
         ? { ...x, respuestas: [...(x.respuestas || []), datos.respuesta] } : x))
     } catch { setAviso('No se pudo conectar. Probá de nuevo.') }
   }
+
+  const publicacionesOrdenadas = destacadaId
+    ? [...publicaciones].sort((a, b) => (b._id === destacadaId) - (a._id === destacadaId))
+    : publicaciones
+
+  useEffect(() => {
+    if (!cargando && destacadaId) {
+      document.getElementById(`publicacion-${destacadaId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [cargando, destacadaId])
 
   const botonReaccion = {
     display: 'inline-flex', alignItems: 'center', gap: '6px',
@@ -228,13 +240,16 @@ export default function Pausa() {
       )}
 
       <div style={{ display: 'grid', gap: '14px', marginTop: '24px' }}>
-        {publicaciones.map((p) => (
+        {publicacionesOrdenadas.map((p) => (
           <article
             key={p._id}
+            id={`publicacion-${p._id}`}
             style={{
               background: FONDOS[p.plantilla] || '#FFFFFF',
               borderRadius: '14px',
-              padding: '18px'
+              padding: '18px',
+              border: p._id === destacadaId ? '2px solid #C99A3C' : '2px solid transparent',
+              scrollMarginTop: '16px'
             }}
           >
             <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>
