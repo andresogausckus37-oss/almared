@@ -48,6 +48,7 @@ export default function Pausa({ publicacionDestacadaId, limpiarDestacada, verPer
   const [vibrando, setVibrando] = useState('')
   const [aviso, setAviso] = useState('')
   const [modalAbierto, setModalAbierto] = useState(!!destacadaId)
+  const [confirmandoEliminarId, setConfirmandoEliminarId] = useState('')
 
   useEffect(() => {
     if (publicacionDestacadaId) {
@@ -170,6 +171,21 @@ export default function Pausa({ publicacionDestacadaId, limpiarDestacada, verPer
   }
 
 
+  async function eliminarPublicacion(p) {
+    try {
+      const r = await fetch(`/api/pausa/${p._id}/eliminar`, { method: 'POST' })
+      const datos = await r.json()
+      if (datos.ok) {
+        setPublicaciones((lista) => lista.filter((x) => x._id !== p._id))
+        setModalAbierto(false)
+        setAviso('Publicación eliminada.')
+      } else {
+        setAviso(datos.error || 'No se pudo eliminar.')
+      }
+    } catch { setAviso('No se pudo eliminar.') }
+    setConfirmandoEliminarId('')
+  }
+
   function tarjeta(p) {
     return (
           <article
@@ -221,7 +237,20 @@ export default function Pausa({ publicacionDestacadaId, limpiarDestacada, verPer
               <button type="button" style={botonReaccion} onClick={() => compartir(p)}>
                 <span>↗</span> Compartir
               </button>
+              {(p.esPropia || usuario?.esAdmin) && confirmandoEliminarId !== p._id && (
+                <button type="button" style={{ ...botonReaccion, color: '#B3261E' }} onClick={() => setConfirmandoEliminarId(p._id)}>
+                  Eliminar
+                </button>
+              )}
             </div>
+            {confirmandoEliminarId === p._id && (
+              <p style={{ marginTop: '12px', fontSize: '0.9rem', position: 'relative' }}>
+                ¿Seguro? Se borra también de las guardadas de otras personas.{' '}
+                <button type="button" onClick={() => eliminarPublicacion(p)} style={{ color: '#B3261E', fontWeight: 700, fontSize: '0.9rem' }}>Sí, eliminar</button>
+                {' · '}
+                <button type="button" onClick={() => setConfirmandoEliminarId('')} style={{ color: 'var(--turquesa)', fontWeight: 600, fontSize: '0.9rem' }}>Cancelar</button>
+              </p>
+            )}
 
             {p.respuestas?.length > 0 && (
               <div style={{ display: 'grid', gap: '10px', marginTop: '16px' }}>
