@@ -37,6 +37,7 @@ export default function Pausa({ publicacionDestacadaId }) {
   const [respuestasTexto, setRespuestasTexto] = useState({})
   const [vibrando, setVibrando] = useState('')
   const [aviso, setAviso] = useState('')
+  const [modalAbierto, setModalAbierto] = useState(!!destacadaId)
 
   useEffect(() => {
     fetch('/api/pausa')
@@ -146,15 +147,56 @@ export default function Pausa({ publicacionDestacadaId }) {
     } catch { setAviso('No se pudo conectar. Probá de nuevo.') }
   }
 
-  const publicacionesOrdenadas = destacadaId
-    ? [...publicaciones].sort((a, b) => (b._id === destacadaId) - (a._id === destacadaId))
-    : publicaciones
 
-  useEffect(() => {
-    if (!cargando && destacadaId) {
-      document.getElementById(`publicacion-${destacadaId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [cargando, destacadaId])
+  function tarjeta(p) {
+    return (
+          <article
+            key={p._id}
+            style={{
+              background: FONDOS[p.plantilla] || '#FFFFFF',
+              borderRadius: '14px',
+              padding: '18px'
+            }}
+          >
+            <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>
+              {p.autorNombre} · {p.tipo}
+            </p>
+            <p style={{ marginTop: '8px' }}>{p.texto}</p>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
+              <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'me-resuena')}>
+                <span style={{ display: 'inline-block', animation: vibrando === p._id ? 'resuena 0.65s ease' : 'none', color: p.meResuena?.yo ? '#C99A3C' : 'inherit' }}>{p.meResuena?.yo ? '♥' : '♡'}</span>
+                Me resuena
+              </button>
+              <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'guardar')}>
+                <span>{p.guardada ? '🔖' : '☆'}</span>
+                {p.guardada ? 'Guardada' : 'Guardar'}
+              </button>
+              <button type="button" style={botonReaccion} onClick={() => compartir(p)}>
+                <span>↗</span> Compartir
+              </button>
+            </div>
+
+            {p.respuestas?.length > 0 && (
+              <div style={{ display: 'grid', gap: '10px', marginTop: '16px' }}>
+                {p.respuestas.map((r) => (
+                  <div key={r._id} style={{ background: 'rgba(255,255,255,0.65)', borderRadius: '12px', padding: '12px' }}>
+                    <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>{r.autorNombre}</p>
+                    <p style={{ marginTop: '4px' }}>{r.texto}</p>
+                    <button type="button" style={{ ...botonReaccion, marginTop: '8px' }} onClick={() => reaccionarRespuesta(p, r)}>
+                      <span style={{ display: 'inline-block', animation: vibrando === r._id ? 'resuena 0.65s ease' : 'none', color: r.meResuena?.yo ? '#C99A3C' : 'inherit' }}>{r.meResuena?.yo ? '♥' : '♡'}</span>
+                      Me resuena
+                    </button>
+                  </div>
+    )
+  }
+
+  const publicacionModal = publicaciones.find((p) => p._id === destacadaId)
+
+  function cerrarModal() {
+    setModalAbierto(false)
+    window.history.replaceState(null, '', window.location.pathname)
+  }
 
   const botonReaccion = {
     display: 'inline-flex', alignItems: 'center', gap: '6px',
@@ -240,49 +282,7 @@ export default function Pausa({ publicacionDestacadaId }) {
       )}
 
       <div style={{ display: 'grid', gap: '14px', marginTop: '24px' }}>
-        {publicacionesOrdenadas.map((p) => (
-          <article
-            key={p._id}
-            id={`publicacion-${p._id}`}
-            style={{
-              background: FONDOS[p.plantilla] || '#FFFFFF',
-              borderRadius: '14px',
-              padding: '18px',
-              border: p._id === destacadaId ? '2px solid #C99A3C' : '2px solid transparent',
-              scrollMarginTop: '16px'
-            }}
-          >
-            <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>
-              {p.autorNombre} · {p.tipo}
-            </p>
-            <p style={{ marginTop: '8px' }}>{p.texto}</p>
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
-              <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'me-resuena')}>
-                <span style={{ display: 'inline-block', animation: vibrando === p._id ? 'resuena 0.65s ease' : 'none', color: p.meResuena?.yo ? '#C99A3C' : 'inherit' }}>{p.meResuena?.yo ? '♥' : '♡'}</span>
-                Me resuena
-              </button>
-              <button type="button" style={botonReaccion} onClick={() => reaccionar(p, 'guardar')}>
-                <span>{p.guardada ? '🔖' : '☆'}</span>
-                {p.guardada ? 'Guardada' : 'Guardar'}
-              </button>
-              <button type="button" style={botonReaccion} onClick={() => compartir(p)}>
-                <span>↗</span> Compartir
-              </button>
-            </div>
-
-            {p.respuestas?.length > 0 && (
-              <div style={{ display: 'grid', gap: '10px', marginTop: '16px' }}>
-                {p.respuestas.map((r) => (
-                  <div key={r._id} style={{ background: 'rgba(255,255,255,0.65)', borderRadius: '12px', padding: '12px' }}>
-                    <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)' }}>{r.autorNombre}</p>
-                    <p style={{ marginTop: '4px' }}>{r.texto}</p>
-                    <button type="button" style={{ ...botonReaccion, marginTop: '8px' }} onClick={() => reaccionarRespuesta(p, r)}>
-                      <span style={{ display: 'inline-block', animation: vibrando === r._id ? 'resuena 0.65s ease' : 'none', color: r.meResuena?.yo ? '#C99A3C' : 'inherit' }}>{r.meResuena?.yo ? '♥' : '♡'}</span>
-                      Me resuena
-                    </button>
-                  </div>
-                ))}
+        {publicaciones.map((p) => tarjeta(p))}
               </div>
             )}
 
@@ -303,6 +303,16 @@ export default function Pausa({ publicacionDestacadaId }) {
           </article>
         ))}
       </div>
+
+      {modalAbierto && publicacionModal && (
+        <div onClick={cerrarModal} style={{ position: 'fixed', inset: 0, background: 'rgba(11,85,96,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 50 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ position: 'relative', width: '100%', maxWidth: '560px', maxHeight: '90dvh', overflowY: 'auto', borderRadius: '14px' }}>
+            <button type="button" onClick={cerrarModal} aria-label="Cerrar" style={{ position: 'absolute', top: '10px', right: '10px', zIndex: 1, width: '36px', height: '36px', borderRadius: '999px', border: 'none', background: 'rgba(255,255,255,0.85)', color: 'var(--turquesa)', fontSize: '1.1rem', fontWeight: 700, cursor: 'pointer' }}>×</button>
+            {tarjeta(publicacionModal)}
+            {aviso && <p style={{ marginTop: '10px', background: 'var(--crema)', borderRadius: '10px', padding: '10px 12px', color: 'var(--turquesa)', fontWeight: 600 }}>{aviso}</p>}
+          </div>
+        </div>
+      )}
     </main>
   )
 }
