@@ -117,7 +117,7 @@ function PerfilPublico({ id, volver }) {
                 marginBottom: '6px'
               }}
             >
-              Patrocinado
+              Destacado
             </p>
           )}
           <h2 style={{ color: 'var(--turquesa)', fontSize: '1.3rem' }}>
@@ -251,7 +251,7 @@ export default function Explorar({ perfilInicialId }) {
                     marginBottom: '6px'
                   }}
                 >
-                  Patrocinado
+                  Destacado
                 </p>
               )}
               <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>
@@ -313,7 +313,7 @@ export default function Explorar({ perfilInicialId }) {
                     marginBottom: '6px'
                   }}
                 >
-                  Patrocinado
+                  Destacado
                 </p>
               )}
               <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>
