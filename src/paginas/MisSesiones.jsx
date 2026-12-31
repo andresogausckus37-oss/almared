@@ -176,7 +176,7 @@ export default function MisSesiones() {
             {s.estado === 'rechazado' && 'No aprobada'}
             {s.destacadoHasta && new Date(s.destacadoHasta) > new Date() && (
               <span style={{ color: '#C99A3C' }}>
-                {' '}· ⭐ Destacado hasta el {new Date(s.destacadoHasta).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })}
+                {' '}· Destacado hasta el {new Date(s.destacadoHasta).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })}
               </span>
             )}
           </p>
@@ -187,7 +187,7 @@ export default function MisSesiones() {
                 onClick={() => { setServicioDestacar(s); setDiasDestacado(14); setAvisoDestacado('') }}
                 style={{ border: '1px solid #C99A3C', color: '#9A7422', background: '#FBF3DF', padding: '8px 14px', borderRadius: '999px', fontWeight: 700, fontSize: '0.9rem', fontFamily: 'inherit', cursor: 'pointer' }}
               >
-                ⭐ {s.destacadoHasta && new Date(s.destacadoHasta) > new Date() ? 'Extender destacado' : 'Destacar en Explorar'}
+                {s.destacadoHasta && new Date(s.destacadoHasta) > new Date() ? 'Extender destacado' : 'Destacar en Explorar'}
               </button>
             ) : <span />}
             <button
@@ -391,7 +391,7 @@ export default function MisSesiones() {
               Destacar “{servicioDestacar.titulo}”
             </h3>
             <p style={{ marginTop: '10px' }}>
-              Tu {TIPO_DE[servicioDestacar.tipo]} aparece en la sección <strong>Destacados de {SECCION_DE[servicioDestacar.tipo]}</strong> de Explorar, separada de la lista común y antes que el resto, con la marca ⭐ Destacado.
+                Tu {TIPO_DE[servicioDestacar.tipo]} aparece en la sección <strong>{SECCION_DE[servicioDestacar.tipo]} Destacados</strong> de Explorar, separada de la lista común y antes que el resto, con la marca Destacado.
             </p>
             <p style={{ marginTop: '16px', fontWeight: 600 }}>¿Por cuánto tiempo?</p>
             <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
@@ -412,7 +412,7 @@ export default function MisSesiones() {
               ))}
             </div>
             <p style={{ marginTop: '10px', fontSize: '0.9rem', opacity: 0.85 }}>
-              Cuanto más tiempo lo destacás, menor es el precio por día. El precio se arregla por chat.
+              Cuanto más tiempo lo destacás, menor es el valor por día. El valor se arregla por chat.
             </p>
             <p style={{ marginTop: '14px', fontSize: '0.9rem', background: 'var(--blanco)', borderRadius: '12px', padding: '12px' }}>
               “Hola, quiero destacar mi {TIPO_DE[servicioDestacar.tipo]} “{servicioDestacar.titulo}” en Destacados de {SECCION_DE[servicioDestacar.tipo]} por {diasDestacado} días.”
