@@ -26,6 +26,7 @@ function MiPausa() {
   const [misPublicaciones, setMisPublicaciones] = useState([])
   const [guardadas, setGuardadas] = useState([])
   const [cargando, setCargando] = useState(true)
+  const [confirmandoId, setConfirmandoId] = useState('')
 
   useEffect(() => {
     fetch('/api/mi-camino/pausa')
@@ -38,6 +39,18 @@ function MiPausa() {
       })
       .finally(() => setCargando(false))
   }, [])
+
+  async function eliminar(p) {
+    try {
+      const r = await fetch(`/api/pausa/${p._id}/eliminar`, { method: 'POST' })
+      const datos = await r.json()
+      if (datos.ok) {
+        setMisPublicaciones((lista) => lista.filter((x) => x._id !== p._id))
+        setGuardadas((lista) => lista.filter((x) => x._id !== p._id))
+      }
+    } catch {}
+    setConfirmandoId('')
+  }
 
   async function quitarGuardada(p) {
     try {
@@ -72,6 +85,18 @@ function MiPausa() {
                 {p.tipo} · {ESTADOS[p.estado] || p.estado}
               </p>
               <p style={{ marginTop: '6px' }}>{p.texto}</p>
+              {confirmandoId === p._id ? (
+                <p style={{ marginTop: '12px', fontSize: '0.9rem' }}>
+                  ¿Seguro? Se borra también de Pausa y de las guardadas de otras personas.{' '}
+                  <button type="button" onClick={() => eliminar(p)} style={{ color: '#B3261E', fontWeight: 700, fontSize: '0.9rem' }}>Sí, eliminar</button>
+                  {' · '}
+                  <button type="button" onClick={() => setConfirmandoId('')} style={{ color: 'var(--turquesa)', fontWeight: 600, fontSize: '0.9rem' }}>Cancelar</button>
+                </p>
+              ) : (
+                <button type="button" onClick={() => setConfirmandoId(p._id)} style={{ marginTop: '12px', color: '#B3261E', fontWeight: 600, fontSize: '0.9rem' }}>
+                  Eliminar
+                </button>
+              )}
               <p style={{ marginTop: '10px', fontSize: '0.9rem', color: 'var(--turquesa)' }}>
                 ♥ Me resuena {p.meResuena} · ☆ Guardadas {p.guardadas} · ↗ Compartidos {p.compartidos}{p.tipo === 'pregunta' ? ` · 💬 Respuestas ${p.respuestas ?? 0}` : ''}
               </p>
