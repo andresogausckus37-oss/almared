@@ -118,8 +118,9 @@ export default function Pausa() {
     try {
       const r = await fetch(`/api/pausa/${p._id}/compartir`, { method: 'POST' })
       const datos = await r.json()
-      if (datos.ok) setPublicaciones((lista) => lista.map((x) => x._id === p._id ? { ...x, compartidos: datos.cantidad } : x))
-    } catch {}
+            if (datos.ok) setPublicaciones((lista) => lista.map((x) => x._id === p._id ? { ...x, compartidos: datos.cantidad } : x))
+      else setAviso('No se registró el compartido: ' + datos.error)
+    } catch { setAviso('No se registró el compartido: sin conexión con el servidor') }
     try {
       if (navigator.share) await navigator.share({ title: 'AlmaRed · Pausa', text: texto, url: window.location.href })
       else { await navigator.clipboard.writeText(`${texto} ${window.location.href}`); setAviso('Copiado para compartir.') }
