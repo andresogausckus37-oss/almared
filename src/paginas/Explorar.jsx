@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { IniciarChat } from './Mensajes.jsx'
 
 const DISCIPLINAS = {
   reiki: 'Reiki',
@@ -176,6 +177,11 @@ function PerfilPublico({ id, volver }) {
               {terapeuta.siguiendo ? 'Siguiendo' : 'Seguir'}
             </button>
           )}
+      {!terapeuta.esPropio && (
+        <span style={{ marginLeft: '10px' }}>
+          <IniciarChat terapeutaId={id} etiqueta="Enviar mensaje" titulo={`Mensaje para ${terapeuta.nombrePublico}`} />
+        </span>
+      )}
 
           {[['sesion', 'Sesiones'], ['taller', 'Talleres'], ['curso', 'Cursos']].map(([tipo, titulo]) => {
             const lista = (terapeuta.servicios || []).filter((x) => x.tipo === tipo)
@@ -190,6 +196,11 @@ function PerfilPublico({ id, volver }) {
                       <p style={{ fontWeight: 700 }}>{x.titulo}</p>
                       <p style={{ marginTop: '4px', fontSize: '0.9rem' }}>{DISCIPLINAS[x.disciplina] || x.disciplina} · {detalleTexto(x)}</p>
                       <p style={{ marginTop: '6px' }}>{x.descripcion}</p>
+                      {!terapeuta.esPropio && (
+                        <div style={{ marginTop: '12px' }}>
+                          <IniciarChat terapeutaId={id} etiqueta="Consultar" titulo="Consultar servicio" textoInicial={`Hola ${terapeuta.nombrePublico}, quiero consultar por "${x.titulo}". ¿Me contás más?`} />
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -336,6 +347,9 @@ export default function Explorar({ perfilInicialId }) {
               >
                 Ver perfil →
               </p>
+                <div style={{ marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
+                  <IniciarChat terapeutaId={s.terapeutaId} etiqueta="Consultar" titulo="Consultar servicio" textoInicial={`Hola ${s.terapeutaNombre}, quiero consultar por "${s.titulo}". ¿Me contás más?`} />
+                </div>
             </article>
           ))}
         </div>

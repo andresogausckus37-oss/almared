@@ -9,7 +9,7 @@ function AvatarChat({ foto, nombre, tamano = 44 }) {
   )
 }
 
-export function IniciarChat({ terapeutaId, destino, textoInicial = '', etiqueta, titulo }) {
+export function IniciarChat({ terapeutaId, destino, textoInicial = '', etiqueta, titulo, estiloBoton }) {
   const [abierto, setAbierto] = useState(false)
   const [texto, setTexto] = useState(textoInicial)
   const [error, setError] = useState('')
@@ -40,7 +40,7 @@ export function IniciarChat({ terapeutaId, destino, textoInicial = '', etiqueta,
     <>
       <button
         onClick={() => { setAbierto(true); setEnviado(false); setError(''); setTexto(textoInicial) }}
-        style={{ padding: '11px 22px', borderRadius: '999px', fontWeight: 600, fontSize: '1rem', background: 'var(--turquesa)', color: 'var(--crema)', border: '1px solid var(--turquesa)' }}
+        style={estiloBoton || { padding: '11px 22px', borderRadius: '999px', fontWeight: 600, fontSize: '1rem', background: 'var(--turquesa)', color: 'var(--crema)', border: '1px solid var(--turquesa)' }}
       >
         {etiqueta}
       </button>

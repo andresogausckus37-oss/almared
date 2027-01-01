@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { IniciarChat } from './Mensajes.jsx'
 
 const DISCIPLINAS = {
   reiki: 'Reiki',
@@ -418,13 +419,15 @@ export default function MisSesiones() {
   “Hola, quiero destacar mi {TIPO_DE[servicioDestacar.tipo]} “{servicioDestacar.titulo}” en {SECCION_DE[servicioDestacar.tipo]} Destacados por {diasDestacado} días.”
 </p>
             {avisoDestacado && <p style={{ marginTop: '12px', color: 'var(--turquesa)', fontWeight: 600 }}>{avisoDestacado}</p>}
-            <button
-              type="button"
-              onClick={() => setAvisoDestacado('Pronto vas a poder pedirlo desde acá, por el chat de AlmaRed.')}
-              style={{ marginTop: '16px', width: '100%', background: '#C99A3C', color: '#fff', padding: '13px', borderRadius: '999px', fontWeight: 700, fontSize: '1rem', border: 'none', fontFamily: 'inherit', cursor: 'pointer' }}
-            >
-              Quiero destacarlo
-            </button>
+            <div style={{ marginTop: '16px' }}>
+              <IniciarChat
+                destino="almared"
+                etiqueta="Quiero destacarlo"
+                titulo="Destacar en Explorar"
+                textoInicial={`Hola, quiero destacar mi ${TIPO_DE[servicioDestacar.tipo]} "${servicioDestacar.titulo}" en ${SECCION_DE[servicioDestacar.tipo]} Destacados por ${diasDestacado} días.`}
+                estiloBoton={{ width: '100%', background: '#C99A3C', color: '#fff', padding: '13px', borderRadius: '999px', fontWeight: 700, fontSize: '1rem', border: 'none', fontFamily: 'inherit', cursor: 'pointer' }}
+              />
+            </div>
           </div>
         </div>
       )}
