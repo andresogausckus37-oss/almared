@@ -16,6 +16,7 @@ export default function App() {
   const [notificaciones, setNotificaciones] = useState(null)
   const [haySesion, setHaySesion] = useState(false)
   const cargaRef = useRef(0)
+  const noLeidasRef = useRef(null)
   const [panelAbierto, setPanelAbierto] = useState(false)
   const [seccion, setSeccion] = useState('pausa')
   const [perfilTerapeutaId, setPerfilTerapeutaId] = useState(null)
@@ -31,7 +32,22 @@ export default function App() {
         for (let intento = 0; intento < 4; intento++) {
           const datos = await (await fetch('/api/notificaciones')).json()
           if (carga !== cargaRef.current) return
-          if (datos.ok) { setNotificaciones(datos); return }
+          if (datos.ok) {
+            if (noLeidasRef.current !== null && datos.noLeidas > noLeidasRef.current) {
+              try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)()
+                const osc = ctx.createOscillator()
+                const gan = ctx.createGain()
+                osc.frequency.value = 880
+                gan.gain.setValueAtTime(0.22, ctx.currentTime)
+                gan.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5)
+                osc.connect(gan); gan.connect(ctx.destination)
+                osc.start(); osc.stop(ctx.currentTime + 0.5)
+              } catch {}
+            }
+            noLeidasRef.current = datos.noLeidas
+            setNotificaciones(datos); return
+          }
           await new Promise((r) => setTimeout(r, 700))
           if (carga !== cargaRef.current) return
         }
@@ -62,7 +78,10 @@ export default function App() {
 
   function tocarNotificacion(n) {
     setPanelAbierto(false)
-    if (n.publicacionId) {
+    if (n.conversacionId || (n.tipo || '').includes('mensaje')) {
+      setSeccion('mi-camino')
+      setTimeout(() => window.dispatchEvent(new CustomEvent('almared-abrir-chat', { detail: n.conversacionId })), 300)
+    } else if (n.publicacionId) {
       setPublicacionDestacadaId(n.publicacionId)
       setSeccion('pausa')
     } else if (n.actorTerapeutaId) {
@@ -77,6 +96,7 @@ export default function App() {
     if (n.tipo === 'me-resuena-respuesta') return n.personas > 1 ? `${n.personas} personas resonaron con tu respuesta${cita}` : `${n.actorNombre} resonó con tu respuesta${cita}`
     if (n.tipo === 'nuevo-seguidor') return `${n.actorNombre} empezó a seguirte`
     if (n.tipo === 'publicacion-aprobada') return `Tu publicación ya está en Pausa${cita}`
+    if (n.conversacionId || (n.tipo || '').includes('mensaje')) return `${n.actorNombre || 'Alguien'} te envió un mensaje${cita}`
     return 'Tenés una notificación'
   }
 

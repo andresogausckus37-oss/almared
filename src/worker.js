@@ -43,7 +43,7 @@ async function usuarioDePedido(db, request) {
   return db.collection('usuarios').findOne({ _id: new ObjectId(sesion.usuarioId) })
 }
 
-async function notificar(db, { destinoId, tipo, actor, publicacionId, respuestaId, texto, actorTerapeutaId }) {
+async function notificar(db, { destinoId, tipo, actor, publicacionId, respuestaId, texto, actorTerapeutaId, conversacionId }) {
   if (!destinoId) return
   if (actor && destinoId.toString() === actor._id.toString()) return
   await db.collection('notificaciones').insertOne({
@@ -54,6 +54,7 @@ async function notificar(db, { destinoId, tipo, actor, publicacionId, respuestaI
     actorTerapeutaId: actorTerapeutaId || null,
     publicacionId: publicacionId || null,
     respuestaId: respuestaId || null,
+    conversacionId: conversacionId || null,
     texto: texto ? texto.slice(0, 80) : '',
     leida: false,
     creadoEn: new Date()
@@ -111,7 +112,7 @@ async function enviarMensajeChat(db, env, conversacion, autor, texto) {
   const actor = autor.email === env.ADMIN_EMAIL
     ? { ...autor, nombre: 'AlmaRed' }
     : autor
-  await notificar(db, { destinoId: otroId, tipo: 'mensaje', actor, texto })
+  await notificar(db, { destinoId: otroId, tipo: 'mensaje', actor, texto, conversacionId: conversacion._id })
 
   const esAdmin = autor.email === env.ADMIN_EMAIL
   if (
@@ -400,6 +401,7 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
                 actorNombre: n.actorNombre,
                 actorTerapeutaId: n.actorTerapeutaId ? n.actorTerapeutaId.toString() : null,
                 publicacionId: n.publicacionId ? n.publicacionId.toString() : null,
+                  conversacionId: n.conversacionId ? n.conversacionId.toString() : null,
                 texto: n.texto, creadoEn: n.creadoEn, leida: true
               })
             }
