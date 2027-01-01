@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fechaLinda } from '../fechas.js'
 import { IniciarChat } from './Mensajes.jsx'
 
 const DISCIPLINAS = {
@@ -53,7 +54,7 @@ function detalleTexto(s) {
     partes.push(`${s.duracionTotalSemanas} semana(s)`)
     if (s.formato !== 'grabado') partes.push(`${s.encuentros} encuentro(s)`)
   }
-  if (s.tipoInicio === 'fecha') partes.push(`Inicia el ${s.fechaInicio}`)
+  if (s.tipoInicio === 'fecha') partes.push(`Inicia el ${fechaLinda(s.fechaInicio)}`)
   if (s.tipoInicio === 'a-confirmar') partes.push(s.mesPrevisto ? `Inicio a confirmar: ${s.mesPrevisto}` : 'Inicio a confirmar')
   if (s.cupoMax) partes.push(`Cupo máximo: ${s.cupoMax}`)
   partes.push(s.modalidad)
