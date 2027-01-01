@@ -60,6 +60,15 @@ function detalleTexto(s) {
   return partes.join(' · ')
 }
 
+function Avatar({ foto, nombre, tamano = 48 }) {
+  if (foto) return <img src={foto} alt={nombre} style={{ width: tamano, height: tamano, borderRadius: '999px', objectFit: 'cover', flexShrink: 0 }} />
+  return (
+    <span style={{ width: tamano, height: tamano, borderRadius: '999px', background: 'var(--turquesa)', color: 'var(--crema)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: tamano * 0.42, flexShrink: 0 }}>
+      {(nombre || '?').trim().charAt(0).toUpperCase()}
+    </span>
+  )
+}
+
 function PerfilPublico({ id, volver }) {
   const [terapeuta, setTerapeuta] = useState(null)
   const [error, setError] = useState('')
@@ -120,9 +129,22 @@ function PerfilPublico({ id, volver }) {
               Destacado
             </p>
           )}
-          <h2 style={{ color: 'var(--turquesa)', fontSize: '1.3rem' }}>
-            {terapeuta.nombrePublico}
-          </h2>
+          {terapeuta.portadaUrl && (
+            <img src={terapeuta.portadaUrl} alt="" style={{ width: 'calc(100% + 40px)', margin: '-20px -20px 0', height: '150px', objectFit: 'cover', borderRadius: '14px 14px 0 0', display: 'block' }} />
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: terapeuta.portadaUrl ? '-36px' : 0, position: 'relative' }}>
+            <span style={{ border: '3px solid var(--blanco)', borderRadius: '999px', display: 'flex' }}>
+              <Avatar foto={terapeuta.fotoUrl} nombre={terapeuta.nombrePublico} tamano={84} />
+            </span>
+            <div>
+              <h2 style={{ color: 'var(--turquesa)', fontSize: '1.3rem' }}>
+                {terapeuta.nombrePublico}
+              </h2>
+              <p style={{ fontSize: '0.9rem', opacity: 0.85 }}>
+                {terapeuta.seguidores} {terapeuta.seguidores === 1 ? 'seguidor' : 'seguidores'}
+              </p>
+            </div>
+          </div>
           <p style={{ marginTop: '4px', fontWeight: 600 }}>
             {terapeuta.disciplinas.map((d) => DISCIPLINAS[d] || d).join(' · ')}
           </p>
@@ -153,6 +175,40 @@ function PerfilPublico({ id, volver }) {
             >
               {terapeuta.siguiendo ? 'Siguiendo' : 'Seguir'}
             </button>
+          )}
+
+          {[['sesion', 'Sesiones'], ['taller', 'Talleres'], ['curso', 'Cursos']].map(([tipo, titulo]) => {
+            const lista = (terapeuta.servicios || []).filter((x) => x.tipo === tipo)
+            if (!lista.length) return null
+            return (
+              <div key={tipo} style={{ marginTop: '24px' }}>
+                <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>{titulo}</h3>
+                <div style={{ display: 'grid', gap: '10px', marginTop: '10px' }}>
+                  {lista.map((x) => (
+                    <div key={x.id} style={{ border: '1px solid var(--turquesa-suave)', borderRadius: '12px', padding: '14px' }}>
+                      {x.destacado && <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--dorado)', marginBottom: '4px' }}>Destacado</p>}
+                      <p style={{ fontWeight: 700 }}>{x.titulo}</p>
+                      <p style={{ marginTop: '4px', fontSize: '0.9rem' }}>{DISCIPLINAS[x.disciplina] || x.disciplina} · {detalleTexto(x)}</p>
+                      <p style={{ marginTop: '6px' }}>{x.descripcion}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+
+          {terapeuta.publicaciones?.length > 0 && (
+            <div style={{ marginTop: '24px' }}>
+              <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>Últimas publicaciones en Pausa</h3>
+              <div style={{ display: 'grid', gap: '10px', marginTop: '10px' }}>
+                {terapeuta.publicaciones.map((x) => (
+                  <div key={x.id} style={{ background: 'var(--crema)', borderRadius: '12px', padding: '14px' }}>
+                    <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--turquesa)', textTransform: 'capitalize' }}>{x.tipo}</p>
+                    <p style={{ marginTop: '4px' }}>{x.texto}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </article>
       )}
@@ -257,9 +313,12 @@ export default function Explorar({ perfilInicialId }) {
               <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>
                 {s.titulo}
               </h3>
-              <p style={{ marginTop: '4px', fontWeight: 600 }}>
-                {s.terapeutaNombre} · {DISCIPLINAS[s.disciplina] || s.disciplina}
-              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '8px' }}>
+                <Avatar foto={s.terapeutaFoto} nombre={s.terapeutaNombre} tamano={36} />
+                <p style={{ fontWeight: 600 }}>
+                  {s.terapeutaNombre} · {DISCIPLINAS[s.disciplina] || s.disciplina}
+                </p>
+              </div>
               <p style={{ marginTop: '8px' }}>{s.descripcion}</p>
               <p style={{ marginTop: '10px', fontSize: '0.9rem' }}>
                 {detalleTexto(s)}
@@ -316,9 +375,12 @@ export default function Explorar({ perfilInicialId }) {
                   Destacado
                 </p>
               )}
-              <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>
-                {t.nombrePublico}
-              </h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Avatar foto={t.fotoUrl} nombre={t.nombrePublico} tamano={52} />
+                <h3 style={{ color: 'var(--turquesa)', fontSize: '1.05rem' }}>
+                  {t.nombrePublico}
+                </h3>
+              </div>
               <p style={{ marginTop: '4px', fontWeight: 600 }}>
                 {t.disciplinas.map((d) => DISCIPLINAS[d] || d).join(' · ')}
               </p>
