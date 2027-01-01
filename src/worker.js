@@ -601,6 +601,12 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
         const modalidad = modalidades.includes(datos.modalidad) ? datos.modalidad : 'online'
         const ciudad = (datos.ciudad || '').trim()
         const provincia = (datos.provincia || '').trim()
+        const fotoValida = (v, max) =>
+          typeof v === 'string' && v.startsWith('data:image/jpeg;base64,') && v.length < max
+        const fotoUrl = datos.fotoUrl === '' ? null
+          : fotoValida(datos.fotoUrl, 400000) ? datos.fotoUrl : undefined
+        const portadaUrl = datos.portadaUrl === '' ? null
+          : fotoValida(datos.portadaUrl, 700000) ? datos.portadaUrl : undefined
 
         if (!nombrePublico) {
           return Response.json({ ok: false, error: 'Falta el nombre público' }, { status: 400 })
@@ -644,6 +650,8 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
             ciudad: modalidad === 'online' ? '' : ciudad,
             provincia: modalidad === 'online' ? '' : provincia,
             mediosPago,
+            fotoUrl: fotoUrl === undefined ? (existente ? existente.fotoUrl || null : null) : fotoUrl,
+            portadaUrl: portadaUrl === undefined ? (existente ? existente.portadaUrl || null : null) : portadaUrl,
                         estado: 'aprobado',
             destacadoHasta: existente ? existente.destacadoHasta : null,
             actualizadoEn: new Date()
@@ -698,6 +706,7 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
             ciudad: t.ciudad,
             provincia: t.provincia,
             mediosPago: t.mediosPago,
+            fotoUrl: t.fotoUrl || null,
             destacado: Boolean(t.destacadoHasta && new Date(t.destacadoHasta) > new Date())
           }))
         })
@@ -724,9 +733,35 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
               })
             )
           }
+          const seguidores = await db.collection('seguimientos')
+            .countDocuments({ terapeutaId: terapeuta._id })
+          const servicios = await db.collection('sesiones')
+            .find({ terapeutaId: terapeuta._id, estado: 'aprobado' })
+            .sort({ creadoEn: -1 }).toArray()
+          const publicaciones = await db.collection('publicacionesPausa')
+            .find({ autorId: terapeuta.usuarioId, estado: 'aprobada' })
+            .sort({ creadoEn: -1 }).limit(3).toArray()
           return {
             id: terapeuta._id.toString(),
             nombrePublico: terapeuta.nombrePublico,
+            fotoUrl: terapeuta.fotoUrl || null,
+            portadaUrl: terapeuta.portadaUrl || null,
+            seguidores,
+            servicios: servicios.map((x) => ({
+              id: x._id.toString(), tipo: x.tipo || 'sesion', titulo: x.titulo,
+              descripcion: x.descripcion, disciplina: x.disciplina,
+              duracionMin: x.duracionMin, encuentros: x.encuentros,
+              duracionEncuentroHoras: x.duracionEncuentroHoras,
+              duracionTotalSemanas: x.duracionTotalSemanas, formato: x.formato,
+              tipoInicio: x.tipoInicio, fechaInicio: x.fechaInicio,
+              mesPrevisto: x.mesPrevisto, cupoMax: x.cupoMax,
+              modalidad: x.modalidad, precio: x.precio,
+              tipoPrecio: x.tipoPrecio || 'fijo', moneda: x.moneda,
+              destacado: Boolean(x.destacadoHasta && new Date(x.destacadoHasta) > new Date())
+            })),
+            publicaciones: publicaciones.map((x) => ({
+              id: x._id.toString(), tipo: x.tipo, texto: x.texto, creadoEn: x.creadoEn
+            })),
             disciplinas: terapeuta.disciplinas,
             descripcion: terapeuta.descripcion,
             modalidad: terapeuta.modalidad,
@@ -928,7 +963,10 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
               : '',
             mediosPago: porId[s.terapeutaId.toString()]
               ? porId[s.terapeutaId.toString()].mediosPago
-              : []
+              : [],
+            terapeutaFoto: porId[s.terapeutaId.toString()]
+              ? porId[s.terapeutaId.toString()].fotoUrl || null
+              : null
           }))
         })
         return Response.json({ ok: true, sesiones })
@@ -1346,7 +1384,10 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
               : '',
             mediosPago: porId[s.terapeutaId.toString()]
               ? porId[s.terapeutaId.toString()].mediosPago
-              : []
+              : [],
+            terapeutaFoto: porId[s.terapeutaId.toString()]
+              ? porId[s.terapeutaId.toString()].fotoUrl || null
+              : null
           }))
         })
         return Response.json({ ok: true, servicios })
