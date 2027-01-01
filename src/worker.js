@@ -735,9 +735,10 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
           }
           const seguidores = await db.collection('seguimientos')
             .countDocuments({ terapeutaId: terapeuta._id })
-          const servicios = await db.collection('sesiones')
+          const servicios = (await db.collection('servicios')
             .find({ terapeutaId: terapeuta._id, estado: 'aprobado' })
-            .sort({ creadoEn: -1 }).toArray()
+            .sort({ creadoEn: -1 }).toArray())
+            .filter((x) => !(x.tipoInicio === 'fecha' && x.fechaInicio < fechaArgentina()))
           const publicaciones = await db.collection('publicacionesPausa')
             .find({ autorId: terapeuta.usuarioId, estado: 'aprobada' })
             .sort({ creadoEn: -1 }).limit(3).toArray()
