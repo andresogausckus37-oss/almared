@@ -42,6 +42,8 @@ export default function PerfilTerapeuta() {
   const [ciudad, setCiudad] = useState('')
   const [provincia, setProvincia] = useState('')
   const [mediosPago, setMediosPago] = useState([])
+  const [fotoUrl, setFotoUrl] = useState('')
+  const [portadaUrl, setPortadaUrl] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -60,9 +62,34 @@ export default function PerfilTerapeuta() {
           setCiudad(p.ciudad)
           setProvincia(p.provincia)
           setMediosPago(p.mediosPago)
+          setFotoUrl(p.fotoUrl || '')
+          setPortadaUrl(p.portadaUrl || '')
         }
       })
   }, [])
+
+  function elegirImagen(e, ancho, alto, guardarImagen) {
+    const archivo = e.target.files[0]
+    e.target.value = ''
+    if (!archivo) return
+    const img = new Image()
+    img.onload = () => {
+      const escala = Math.max(ancho / img.width, alto / img.height)
+      const recorteAncho = ancho / escala
+      const recorteAlto = alto / escala
+      const lienzo = document.createElement('canvas')
+      lienzo.width = ancho
+      lienzo.height = alto
+      lienzo.getContext('2d').drawImage(
+        img,
+        (img.width - recorteAncho) / 2, (img.height - recorteAlto) / 2,
+        recorteAncho, recorteAlto, 0, 0, ancho, alto
+      )
+      guardarImagen(lienzo.toDataURL('image/jpeg', 0.82))
+      URL.revokeObjectURL(img.src)
+    }
+    img.src = URL.createObjectURL(archivo)
+  }
 
   function alternar(lista, setLista, valor) {
     setLista(
@@ -88,7 +115,9 @@ export default function PerfilTerapeuta() {
           modalidad,
           ciudad,
           provincia,
-          mediosPago
+          mediosPago,
+          fotoUrl,
+          portadaUrl
         })
       })
       const datos = await respuesta.json()
@@ -135,6 +164,28 @@ export default function PerfilTerapeuta() {
           onSubmit={guardar}
           style={{ display: 'grid', gap: '14px', marginTop: '18px' }}
         >
+            <div>
+              <p style={{ fontWeight: 600, marginBottom: '8px' }}>Foto de portada</p>
+              {portadaUrl && (
+                <img src={portadaUrl} alt="" style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '12px', display: 'block', marginBottom: '8px' }} />
+              )}
+              <input type="file" accept="image/*" onChange={(e) => elegirImagen(e, 1200, 450, setPortadaUrl)} />
+              {portadaUrl && (
+                <button type="button" onClick={() => setPortadaUrl('')} style={{ marginLeft: '10px', color: 'var(--turquesa)', fontWeight: 600 }}>Quitar</button>
+              )}
+            </div>
+
+            <div>
+              <p style={{ fontWeight: 600, marginBottom: '8px' }}>Foto de perfil</p>
+              {fotoUrl && (
+                <img src={fotoUrl} alt="" style={{ width: '84px', height: '84px', objectFit: 'cover', borderRadius: '999px', display: 'block', marginBottom: '8px' }} />
+              )}
+              <input type="file" accept="image/*" onChange={(e) => elegirImagen(e, 512, 512, setFotoUrl)} />
+              {fotoUrl && (
+                <button type="button" onClick={() => setFotoUrl('')} style={{ marginLeft: '10px', color: 'var(--turquesa)', fontWeight: 600 }}>Quitar</button>
+              )}
+            </div>
+
           <input
             style={campo}
             placeholder="Nombre público"
