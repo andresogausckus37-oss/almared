@@ -66,6 +66,77 @@ function fechaArgentina() {
   }).format(new Date())
 }
 
+
+function enHorarioAlmaRed() {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    weekday: 'short', hour: 'numeric', hour12: false
+  }).formatToParts(new Date())
+  const dia = partes.find((x) => x.type === 'weekday').value
+  const hora = Number(partes.find((x) => x.type === 'hour').value) % 24
+  return dia !== 'Sun' && hora >= 9 && hora < 18
+}
+
+function contactoExterno(texto) {
+  return /wa\.me|whatsapp|instagram\.com|t\.me\/|@[a-z0-9._]{3,}/i.test(texto)
+}
+
+async function identidadChat(db, usuario, env) {
+  if (usuario.email === env.ADMIN_EMAIL) {
+    return { nombre: 'AlmaRed', fotoUrl: null, esAlmaRed: true }
+  }
+  const perfil = await db.collection('terapeutas').findOne({ usuarioId: usuario._id })
+  if (perfil) return { nombre: perfil.nombrePublico, fotoUrl: perfil.fotoUrl || null, esAlmaRed: false }
+  return { nombre: usuario.nombre, fotoUrl: null, esAlmaRed: false }
+}
+
+async function enviarMensajeChat(db, env, conversacion, autor, texto) {
+  const otroId = conversacion.participantes.find(
+    (id) => id.toString() !== autor._id.toString()
+  )
+  await db.collection('mensajesChat').insertOne({
+    conversacionId: conversacion._id,
+    autorId: autor._id,
+    texto,
+    automatico: false,
+    creadoEn: new Date()
+  })
+  await db.collection('conversaciones').updateOne(
+    { _id: conversacion._id },
+    {
+      $set: { ultimoTexto: texto.slice(0, 120), ultimoMensajeEn: new Date() },
+      $inc: { ['noLeidos.' + otroId.toString()]: 1 }
+    }
+  )
+  const actor = autor.email === env.ADMIN_EMAIL
+    ? { ...autor, nombre: 'AlmaRed' }
+    : autor
+  await notificar(db, { destinoId: otroId, tipo: 'mensaje', actor, texto })
+
+  const esAdmin = autor.email === env.ADMIN_EMAIL
+  if (
+    conversacion.tipo === 'almared' && !esAdmin && !enHorarioAlmaRed() &&
+    conversacion.ultimoAutomaticoFecha !== fechaArgentina()
+  ) {
+    const textoAutomatico = 'Gracias por escribirnos. Nuestro horario de atención es de lunes a sábado de 9 a 18 (hora Argentina). Te respondemos en cuanto volvamos.'
+    await db.collection('mensajesChat').insertOne({
+      conversacionId: conversacion._id,
+      autorId: otroId,
+      texto: textoAutomatico,
+      automatico: true,
+      creadoEn: new Date()
+    })
+    await db.collection('conversaciones').updateOne(
+      { _id: conversacion._id },
+      { $set: {
+        ultimoTexto: textoAutomatico.slice(0, 120),
+        ultimoMensajeEn: new Date(),
+        ultimoAutomaticoFecha: fechaArgentina()
+      } }
+    )
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -1550,6 +1621,180 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
             { ok: false, error: resultado.error },
             { status: resultado.codigo }
           )
+        }
+        return Response.json({ ok: true })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+
+    if (url.pathname === '/api/chat/iniciar' && request.method === 'POST') {
+      try {
+        const datos = await request.json()
+        const texto = (datos.texto || '').trim()
+        if (!texto || texto.length > 1000) {
+          return Response.json({ ok: false, error: 'Escribí un mensaje de hasta 1000 caracteres' }, { status: 400 })
+        }
+        if (contactoExterno(texto)) {
+          return Response.json({ ok: false, error: 'La coordinación es por el chat interno, sin contactos externos' }, { status: 400 })
+        }
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta para chatear', codigo: 401 }
+          let destino = null
+          let terapeutaId = null
+          if (datos.destino === 'almared') {
+            destino = await db.collection('usuarios').findOne({ email: env.ADMIN_EMAIL })
+          } else if (datos.terapeutaId) {
+            const terapeuta = await db.collection('terapeutas').findOne({
+              _id: new ObjectId(datos.terapeutaId), estado: 'aprobado'
+            })
+            if (terapeuta) {
+              terapeutaId = terapeuta._id
+              destino = await db.collection('usuarios').findOne({ _id: terapeuta.usuarioId })
+            }
+          }
+          if (!destino) return { error: 'No se encontró a quién escribirle', codigo: 404 }
+          if (destino._id.equals(usuario._id)) {
+            return { error: 'No podés escribirte a vos mismo', codigo: 400 }
+          }
+          const clave = [usuario._id.toString(), destino._id.toString()].sort().join(':')
+          let conversacion = await db.collection('conversaciones').findOne({ clave })
+          if (!conversacion) {
+            const nueva = {
+              clave,
+              tipo: datos.destino === 'almared' ? 'almared' : 'terapeuta',
+              participantes: [usuario._id, destino._id],
+              terapeutaId,
+              noLeidos: {},
+              ultimoTexto: '',
+              ultimoMensajeEn: new Date(),
+              creadoEn: new Date()
+            }
+            const insercion = await db.collection('conversaciones').insertOne(nueva)
+            conversacion = { ...nueva, _id: insercion.insertedId }
+          }
+          await enviarMensajeChat(db, env, conversacion, usuario, texto)
+          return { conversacionId: conversacion._id.toString() }
+        })
+        if (resultado.error) {
+          return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+        }
+        return Response.json({ ok: true, conversacionId: resultado.conversacionId })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname === '/api/chat' && request.method === 'GET') {
+      try {
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+          const lista = await db.collection('conversaciones')
+            .find({ participantes: usuario._id })
+            .sort({ ultimoMensajeEn: -1 }).limit(50).toArray()
+          const conversaciones = []
+          for (const c of lista) {
+            const otroId = c.participantes.find((id) => !id.equals(usuario._id))
+            const otro = await db.collection('usuarios').findOne({ _id: otroId })
+            if (!otro) continue
+            const identidad = await identidadChat(db, otro, env)
+            conversaciones.push({
+              id: c._id.toString(),
+              tipo: c.tipo,
+              nombre: identidad.nombre,
+              fotoUrl: identidad.fotoUrl,
+              esAlmaRed: identidad.esAlmaRed,
+              enLinea: identidad.esAlmaRed ? enHorarioAlmaRed() : null,
+              ultimoTexto: c.ultimoTexto,
+              ultimoMensajeEn: c.ultimoMensajeEn,
+              noLeidos: (c.noLeidos && c.noLeidos[usuario._id.toString()]) || 0
+            })
+          }
+          return { conversaciones }
+        })
+        if (resultado.error) {
+          return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+        }
+        return Response.json({ ok: true, conversaciones: resultado.conversaciones })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (url.pathname.startsWith('/api/chat/') && request.method === 'GET') {
+      try {
+        const id = url.pathname.split('/')[3]
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+          const conversacion = await db.collection('conversaciones')
+            .findOne({ _id: new ObjectId(id), participantes: usuario._id })
+          if (!conversacion) return { error: 'Conversación no encontrada', codigo: 404 }
+          const otroId = conversacion.participantes.find((x) => !x.equals(usuario._id))
+          const otro = await db.collection('usuarios').findOne({ _id: otroId })
+          const identidad = await identidadChat(db, otro, env)
+          const mensajes = await db.collection('mensajesChat')
+            .find({ conversacionId: conversacion._id })
+            .sort({ creadoEn: 1 }).limit(200).toArray()
+          await db.collection('conversaciones').updateOne(
+            { _id: conversacion._id },
+            { $set: { ['noLeidos.' + usuario._id.toString()]: 0 } }
+          )
+          return {
+            conversacion: {
+              id: conversacion._id.toString(),
+              tipo: conversacion.tipo,
+              nombre: identidad.nombre,
+              fotoUrl: identidad.fotoUrl,
+              esAlmaRed: identidad.esAlmaRed,
+              enLinea: identidad.esAlmaRed ? enHorarioAlmaRed() : null
+            },
+            mensajes: mensajes.map((m) => ({
+              id: m._id.toString(),
+              texto: m.texto,
+              mio: m.autorId.equals(usuario._id),
+              automatico: Boolean(m.automatico),
+              creadoEn: m.creadoEn
+            }))
+          }
+        })
+        if (resultado.error) {
+          return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+        }
+        return Response.json({ ok: true, ...resultado })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
+    if (
+      url.pathname.startsWith('/api/chat/') &&
+      url.pathname.endsWith('/mensajes') && request.method === 'POST'
+    ) {
+      try {
+        const id = url.pathname.split('/')[3]
+        const datos = await request.json()
+        const texto = (datos.texto || '').trim()
+        if (!texto || texto.length > 1000) {
+          return Response.json({ ok: false, error: 'Escribí un mensaje de hasta 1000 caracteres' }, { status: 400 })
+        }
+        if (contactoExterno(texto)) {
+          return Response.json({ ok: false, error: 'La coordinación es por el chat interno, sin contactos externos' }, { status: 400 })
+        }
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+          const conversacion = await db.collection('conversaciones')
+            .findOne({ _id: new ObjectId(id), participantes: usuario._id })
+          if (!conversacion) return { error: 'Conversación no encontrada', codigo: 404 }
+          await enviarMensajeChat(db, env, conversacion, usuario, texto)
+          return {}
+        })
+        if (resultado.error) {
+          return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
         }
         return Response.json({ ok: true })
       } catch (error) {
