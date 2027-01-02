@@ -28,6 +28,11 @@ export default function Radio() {
       }
     }
     window.addEventListener('almared-video', pausarPorVideo)
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && audioRef.current && !audioRef.current.paused) {
+        window.dispatchEvent(new Event('almared-resincronizar'))
+      }
+    })
     return () => window.removeEventListener('almared-video', pausarPorVideo)
   }, [])
 
@@ -68,6 +73,18 @@ export default function Radio() {
     else audio.addEventListener('loadedmetadata', arrancar, { once: true })
   }
 
+  function resincronizar() {
+    if (!datos || !datos.pistas.length || !audioRef.current) return
+    const { pista, posicion, espera } = pistaActual(datos.pistas)
+    const audio = audioRef.current
+    if (espera) { audio.pause(); reproducir(); return }
+    if (!audio.src.endsWith(pista.url)) { reproducir(); return }
+    if (Math.abs(audio.currentTime - posicion) > 3) {
+      audio.currentTime = posicion
+      setTitulo(pista.titulo)
+    }
+  }
+
   function pausar() {
     clearTimeout(esperaRef.current)
     audioRef.current.pause()
@@ -86,7 +103,7 @@ export default function Radio() {
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--turquesa)', color: 'var(--crema)', padding: '8px 14px' }}>
-      <audio ref={audioRef} onEnded={reproducir} preload="none" />
+      <audio ref={audioRef} onEnded={reproducir} onPlay={resincronizar} preload="none" />
       <button
         onClick={sonando ? pausar : reproducir}
         aria-label={sonando ? 'Pausar radio' : 'Escuchar radio'}
