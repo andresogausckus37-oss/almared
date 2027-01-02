@@ -634,7 +634,137 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
       }
     }
 
-        if (url.pathname === '/api/terapeutas/mi-perfil' && request.method === 'GET') {
+  
+      if (url.pathname === '/api/voces' && request.method === 'GET') {
+        try {
+          const voces = await conBase(env, async (db) => {
+            const lista = await db.collection('terapeutas')
+              .find({ estado: 'aprobado', vozVideoId: { $exists: true, $ne: null } })
+              .sort({ vozActualizadaEn: -1 }).toArray()
+            return lista.map((t) => ({
+              terapeutaId: t._id.toString(),
+              nombrePublico: t.nombrePublico,
+              disciplinas: t.disciplinas || [],
+              fotoUrl: t.fotoUrl || null,
+              videoId: t.vozVideoId,
+              esShort: Boolean(t.vozEsShort)
+            }))
+          })
+          return Response.json({ ok: true, voces })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname === '/api/terapeutas/mi-voz' && request.method === 'GET') {
+        try {
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+            const perfil = await db.collection('terapeutas').findOne({ usuarioId: usuario._id })
+            if (!perfil) return { voz: null }
+            return { voz: {
+              videoId: perfil.vozVideoId || null,
+              esShort: Boolean(perfil.vozEsShort),
+              pendienteId: perfil.vozPendienteId || null,
+              pendienteEsShort: Boolean(perfil.vozPendienteEsShort),
+              estado: perfil.vozEstado || null
+            } }
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true, voz: resultado.voz })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname === '/api/terapeutas/mi-voz' && request.method === 'POST') {
+        try {
+          const datos = await request.json()
+          const enlace = (datos.enlace || '').trim()
+          const m = enlace.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/)
+          if (!m) return Response.json({ ok: false, error: 'Pegá un enlace válido de YouTube' }, { status: 400 })
+          const videoId = m[1]
+          const esShort = enlace.includes('/shorts/')
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+            const perfil = await db.collection('terapeutas').findOne({ usuarioId: usuario._id })
+            if (!perfil) return { error: 'Primero completá tu perfil de terapeuta', codigo: 400 }
+            const esAdmin = env.ADMIN_EMAIL && usuario.email === env.ADMIN_EMAIL
+            if (esAdmin) {
+              await db.collection('terapeutas').updateOne({ _id: perfil._id }, { $set: {
+                vozVideoId: videoId, vozEsShort: esShort,
+                vozPendienteId: null, vozPendienteEsShort: false,
+                vozEstado: 'aprobada', vozActualizadaEn: new Date()
+              } })
+              return { estado: 'aprobada' }
+            }
+            await db.collection('terapeutas').updateOne({ _id: perfil._id }, { $set: {
+              vozPendienteId: videoId, vozPendienteEsShort: esShort, vozEstado: 'en-revision'
+            } })
+            return { estado: 'en-revision' }
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true, estado: resultado.estado })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname === '/api/admin/voces' && request.method === 'GET') {
+        try {
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario || !env.ADMIN_EMAIL || usuario.email !== env.ADMIN_EMAIL) return { error: 'No autorizado', codigo: 403 }
+            const lista = await db.collection('terapeutas')
+              .find({ vozEstado: 'en-revision' }).toArray()
+            return { voces: lista.map((t) => ({
+              terapeutaId: t._id.toString(),
+              nombrePublico: t.nombrePublico,
+              disciplinas: t.disciplinas || [],
+              fotoUrl: t.fotoUrl || null,
+              videoId: t.vozPendienteId,
+              esShort: Boolean(t.vozPendienteEsShort)
+            })) }
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true, voces: resultado.voces })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname.startsWith('/api/admin/voces/') && request.method === 'POST') {
+        try {
+          const id = url.pathname.split('/')[4]
+          const datos = await request.json()
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario || !env.ADMIN_EMAIL || usuario.email !== env.ADMIN_EMAIL) return { error: 'No autorizado', codigo: 403 }
+            const perfil = await db.collection('terapeutas').findOne({ _id: new ObjectId(id) })
+            if (!perfil || !perfil.vozPendienteId) return { error: 'No hay Voz en revisión', codigo: 400 }
+            if (datos.accion === 'aprobar') {
+              await db.collection('terapeutas').updateOne({ _id: perfil._id }, { $set: {
+                vozVideoId: perfil.vozPendienteId, vozEsShort: Boolean(perfil.vozPendienteEsShort),
+                vozPendienteId: null, vozPendienteEsShort: false,
+                vozEstado: 'aprobada', vozActualizadaEn: new Date()
+              } })
+            } else if (datos.accion === 'rechazar') {
+              await db.collection('terapeutas').updateOne({ _id: perfil._id }, { $set: {
+                vozPendienteId: null, vozPendienteEsShort: false, vozEstado: 'rechazada'
+              } })
+            } else return { error: 'Acción no válida', codigo: 400 }
+            return {}
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname === '/api/terapeutas/mi-perfil' && request.method === 'GET') {
       try {
         const perfil = await conBase(env, async (db) => {
           const usuario = await usuarioDePedido(db, request)

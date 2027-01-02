@@ -143,7 +143,7 @@ export default function App() {
 
             {seccion === 'pausa' && <Pausa publicacionDestacadaId={publicacionDestacadaId} limpiarDestacada={() => setPublicacionDestacadaId(null)} verPerfil={verPerfil} />}
       {seccion === 'explorar' && <Explorar key={perfilTerapeutaId || 'explorar'} perfilInicialId={perfilTerapeutaId} />}
-      {seccion === 'voces' && <Voces />}
+      {seccion === 'voces' && <Voces verPerfil={verPerfil} />}
       {seccion === 'mi-camino' && <MiCamino />}
 
 

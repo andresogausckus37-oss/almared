@@ -3,7 +3,9 @@ import Moderacion from './Moderacion.jsx'
 import PerfilTerapeuta from './PerfilTerapeuta.jsx'
 import MisSesiones from './MisSesiones.jsx'
 import ModeracionSesiones from './ModeracionSesiones.jsx'
+import ModeracionVoces from './ModeracionVoces.jsx'
 import Mensajes from './Mensajes.jsx'
+import MiVoz from './MiVoz.jsx'
 
 const campo = {
   width: '100%',
@@ -203,10 +205,12 @@ export default function MiCamino() {
         <p style={{ marginTop: '4px' }}>{usuario.email}</p>
         <MiPausa />
         <Mensajes />
+        <MiVoz />
         <PerfilTerapeuta />
         <MisSesiones />
         {usuario.esAdmin && <Moderacion />}
         {usuario.esAdmin && <ModeracionSesiones />}
+        {usuario.esAdmin && <ModeracionVoces />}
         <button
           onClick={salir}
           style={{
