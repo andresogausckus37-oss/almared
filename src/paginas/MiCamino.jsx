@@ -3,6 +3,7 @@ import Moderacion from './Moderacion.jsx'
 import PerfilTerapeuta from './PerfilTerapeuta.jsx'
 import MisSesiones from './MisSesiones.jsx'
 import ModeracionSesiones from './ModeracionSesiones.jsx'
+import Seguimientos from './Seguimientos.jsx'
 import ModeracionVoces from './ModeracionVoces.jsx'
 import AdminRadio from './AdminRadio.jsx'
 import Mensajes from './Mensajes.jsx'
@@ -205,6 +206,7 @@ export default function MiCamino() {
         <p style={{ marginTop: '12px' }}>Hola, {usuario.nombre}.</p>
         <p style={{ marginTop: '4px' }}>{usuario.email}</p>
         <MiPausa />
+        <Seguimientos />
         <Mensajes />
         <MiVoz />
         <PerfilTerapeuta />

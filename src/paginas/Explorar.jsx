@@ -71,7 +71,7 @@ function Avatar({ foto, nombre, tamano = 48 }) {
   )
 }
 
-function PerfilPublico({ id, volver }) {
+export function PerfilPublico({ id, volver }) {
   const [terapeuta, setTerapeuta] = useState(null)
   const [error, setError] = useState('')
 

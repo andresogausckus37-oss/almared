@@ -1153,6 +1153,58 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
       }
     }
 
+    if (url.pathname === '/api/cuentas/mis-seguimientos' && request.method === 'GET') {
+      try {
+        const resultado = await conBase(env, async (db) => {
+          const usuario = await usuarioDePedido(db, request)
+          if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+          const mios = await db.collection('seguimientos')
+            .find({ seguidorId: usuario._id }).sort({ creadoEn: -1 }).toArray()
+          const idsSeguidos = mios.map((x) => x.terapeutaId)
+          const perfiles = idsSeguidos.length ? await db.collection('terapeutas')
+            .find({ _id: { $in: idsSeguidos }, estado: 'aprobado' }).toArray() : []
+          const seguidos = idsSeguidos
+            .map((id) => perfiles.find((p) => p._id.equals(id)))
+            .filter(Boolean)
+            .map((p) => ({
+              id: p._id.toString(),
+              nombre: p.nombrePublico,
+              fotoUrl: p.fotoUrl || null,
+              especialidad: (p.disciplinas || []).join(' · ')
+            }))
+          const miPerfil = await db.collection('terapeutas')
+            .findOne({ usuarioId: usuario._id, estado: 'aprobado' })
+          let seguidores = null
+          if (miPerfil) {
+            const deMi = await db.collection('seguimientos')
+              .find({ terapeutaId: miPerfil._id }).sort({ creadoEn: -1 }).toArray()
+            const ids = deMi.map((x) => x.seguidorId)
+            const cuentas = ids.length ? await db.collection('usuarios')
+              .find({ _id: { $in: ids } }).toArray() : []
+            const perfilesSeg = ids.length ? await db.collection('terapeutas')
+              .find({ usuarioId: { $in: ids }, estado: 'aprobado' }).toArray() : []
+            seguidores = ids.map((id) => {
+              const cuenta = cuentas.find((c) => c._id.equals(id))
+              const perfil = perfilesSeg.find((p) => p.usuarioId.equals(id))
+              return {
+                nombre: perfil ? perfil.nombrePublico : (cuenta ? cuenta.nombre : 'Alguien'),
+                fotoUrl: perfil ? (perfil.fotoUrl || null) : null,
+                especialidad: perfil ? (perfil.disciplinas || []).join(' · ') : 'Buscador',
+                terapeutaId: perfil ? perfil._id.toString() : null
+              }
+            })
+          }
+          return { seguidos, seguidores }
+        })
+        if (resultado.error) {
+          return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+        }
+        return Response.json({ ok: true, ...resultado })
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 500 })
+      }
+    }
+
     if (
       url.pathname.startsWith('/api/terapeutas/') &&
       url.pathname.endsWith('/seguir') &&
