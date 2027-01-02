@@ -60,12 +60,14 @@ export default function ModeracionSesiones() {
 
   useEffect(cargar, [])
 
-  async function accion(id, tipo) {
-    await fetch(`/api/admin/servicios/${id}/accion`, {
+  async function accion(id, tipo, dias) {
+    const respuesta = await fetch(`/api/admin/servicios/${id}/accion`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accion: tipo })
+      body: JSON.stringify({ accion: tipo, dias })
     })
+    const datos = await respuesta.json().catch(() => ({}))
+    if (!datos.ok) alert(datos.error || 'El servidor no aceptó la acción')
     cargar()
   }
 
@@ -99,6 +101,27 @@ export default function ModeracionSesiones() {
           <p style={{ marginTop: '8px', fontSize: '0.9rem' }}>
             {detalleTexto(s)}
           </p>
+          {s.estado === 'aprobado' ? (
+            <div style={{ marginTop: '14px' }}>
+              <p style={{ fontSize: '0.9rem', fontWeight: 600 }}>
+                {s.destacadoHasta && new Date(s.destacadoHasta) > new Date()
+                  ? `Destacado hasta el ${fechaLinda(s.destacadoHasta)}`
+                  : 'Aprobado · sin destacar'}
+              </p>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
+                {[7, 14, 30].map((d) => (
+                  <button key={d} onClick={() => accion(s.id, 'destacar', d)} style={{ background: '#C99A3C', color: '#fff', padding: '9px 14px', borderRadius: '999px', fontWeight: 600, border: 'none' }}>
+                    Destacar {d} días
+                  </button>
+                ))}
+                {s.destacadoHasta && new Date(s.destacadoHasta) > new Date() && (
+                  <button onClick={() => accion(s.id, 'quitar-destacado')} style={{ border: '1px solid #B3261E', color: '#B3261E', padding: '9px 14px', borderRadius: '999px', fontWeight: 600, background: 'transparent' }}>
+                    Quitar destacado
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
           <div style={{ display: 'flex', gap: '10px', marginTop: '14px' }}>
             <button
               onClick={() => accion(s.id, 'aprobar')}
@@ -125,6 +148,7 @@ export default function ModeracionSesiones() {
               Rechazar
             </button>
           </div>
+          )}
         </article>
       ))}
     </section>

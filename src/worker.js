@@ -1540,7 +1540,7 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
           }
           const lista = await db
             .collection('servicios')
-            .find({ estado: 'en-revision' })
+            .find({ estado: { $in: ['en-revision', 'aprobado'] } })
             .sort({ creadoEn: 1 })
             .toArray()
           const ids = [...new Set(lista.map((s) => s.terapeutaId.toString()))]
@@ -1554,6 +1554,8 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
           return {
             servicios: lista.map((s) => ({
               id: s._id.toString(),
+              estado: s.estado,
+              destacadoHasta: s.destacadoHasta || null,
               tipo: s.tipo,
               titulo: s.titulo,
               descripcion: s.descripcion,
@@ -1602,13 +1604,33 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
         const id = url.pathname.split('/')[4]
         const datos = await request.json()
         const estados = { aprobar: 'aprobado', rechazar: 'rechazado' }
-        if (!estados[datos.accion]) {
+        if (!estados[datos.accion] && datos.accion !== 'destacar' && datos.accion !== 'quitar-destacado') {
           return Response.json({ ok: false, error: 'Acción no válida' }, { status: 400 })
         }
         const resultado = await conBase(env, async (db) => {
           const usuario = await usuarioDePedido(db, request)
           if (!usuario || usuario.email !== env.ADMIN_EMAIL) {
             return { error: 'Sin permiso', codigo: 403 }
+          }
+          if (datos.accion === 'destacar') {
+            const dias = [7, 14, 30].includes(datos.dias) ? datos.dias : 7
+            const servicio = await db.collection('servicios').findOne({ _id: new ObjectId(id) })
+            if (!servicio || servicio.estado !== 'aprobado') return { error: 'Solo se destacan servicios aprobados', codigo: 400 }
+            const desde = servicio.destacadoHasta && new Date(servicio.destacadoHasta) > new Date()
+              ? new Date(servicio.destacadoHasta) : new Date()
+            const hasta = new Date(desde.getTime() + dias * 24 * 60 * 60 * 1000)
+            await db.collection('servicios').updateOne(
+              { _id: new ObjectId(id) },
+              { $set: { destacadoHasta: hasta.toISOString() } }
+            )
+            return {}
+          }
+          if (datos.accion === 'quitar-destacado') {
+            await db.collection('servicios').updateOne(
+              { _id: new ObjectId(id) },
+              { $set: { destacadoHasta: null } }
+            )
+            return {}
           }
           await db
             .collection('servicios')
