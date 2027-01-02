@@ -4,6 +4,7 @@ import PerfilTerapeuta from './PerfilTerapeuta.jsx'
 import MisSesiones from './MisSesiones.jsx'
 import ModeracionSesiones from './ModeracionSesiones.jsx'
 import ModeracionVoces from './ModeracionVoces.jsx'
+import AdminRadio from './AdminRadio.jsx'
 import Mensajes from './Mensajes.jsx'
 import MiVoz from './MiVoz.jsx'
 
@@ -211,6 +212,7 @@ export default function MiCamino() {
         {usuario.esAdmin && <Moderacion />}
         {usuario.esAdmin && <ModeracionSesiones />}
         {usuario.esAdmin && <ModeracionVoces />}
+        {usuario.esAdmin && <AdminRadio />}
         <button
           onClick={salir}
           style={{

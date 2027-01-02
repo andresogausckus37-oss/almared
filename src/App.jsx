@@ -3,6 +3,7 @@ import Pausa from './paginas/Pausa.jsx'
 import Explorar from './paginas/Explorar.jsx'
 import Voces from './paginas/Voces.jsx'
 import MiCamino from './paginas/MiCamino.jsx'
+import Radio from './paginas/Radio.jsx'
 
 const SECCIONES = [
   { id: 'pausa', nombre: 'Pausa' },
@@ -169,6 +170,8 @@ export default function App() {
         </div>
       )}
 
+      <div style={{ position: 'sticky', bottom: 0, zIndex: 40 }}>
+      <Radio />
       <nav
         style={{
           display: 'flex',
@@ -193,6 +196,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      </div>
     </div>
   )
 }

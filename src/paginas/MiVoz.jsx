@@ -25,7 +25,7 @@ export function VideoVoz({ videoId, esShort }) {
   }
   return (
     <button
-      onClick={() => setReproduciendo(true)}
+      onClick={() => { window.dispatchEvent(new Event('almared-video')); setReproduciendo(true) }}
       style={{ ...estilo, display: 'block', position: 'relative', padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}
       aria-label="Reproducir video"
     >

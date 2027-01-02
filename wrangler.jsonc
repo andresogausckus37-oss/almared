@@ -1,12 +1,23 @@
 {
-  "name": "almared",
-  "main": "src/worker.js",
-    "compatibility_date": "2026-01-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-        "run_worker_first": ["/api/*"],
-    "not_found_handling": "single-page-application"
-  }
+	"name": "almared",
+	"main": "src/worker.js",
+	"compatibility_date": "2026-01-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*"
+		],
+		"not_found_handling": "single-page-application"
+	},
+	"r2_buckets": [
+		{
+			"bucket_name": "almared-radio",
+			"binding": "RADIO",
+			"remote": true
+		}
+	]
 }

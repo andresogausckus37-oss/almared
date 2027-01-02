@@ -635,6 +635,165 @@ if (url.pathname.startsWith('/api/pausa/') && request.method === 'POST') {
     }
 
   
+
+      if (url.pathname === '/api/radio' && request.method === 'GET') {
+        try {
+          const resultado = await conBase(env, async (db) => {
+            const lista = await db.collection('radioPistas').find({}).sort({ orden: 1, creadaEn: 1 }).toArray()
+            const usuario = await usuarioDePedido(db, request)
+            let meGusta = false
+            if (usuario) {
+              meGusta = Boolean(await db.collection('radioMeGusta').findOne({ usuarioId: usuario._id }))
+            }
+            return {
+              pistas: lista.map((x) => ({
+                id: x._id.toString(), titulo: x.titulo, duracion: x.duracion,
+                url: `/api/radio/audio/${x._id.toString()}`
+              })),
+              meGusta, haySesion: Boolean(usuario), ahora: Date.now()
+            }
+          })
+          return Response.json({ ok: true, ...resultado })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname.startsWith('/api/radio/audio/') && request.method === 'GET') {
+        try {
+          const id = url.pathname.split('/')[4]
+          const pista = await conBase(env, (db) => db.collection('radioPistas').findOne({ _id: new ObjectId(id) }))
+          if (!pista) return new Response('No encontrada', { status: 404 })
+          const rango = request.headers.get('range')
+          let objeto, estado = 200
+          const cabeceras = { 'Content-Type': pista.tipo || 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' }
+          if (rango) {
+            const m = rango.match(/bytes=(\d+)-(\d*)/)
+            const inicio = m ? Number(m[1]) : 0
+            const fin = m && m[2] ? Number(m[2]) : undefined
+            objeto = await env.RADIO.get(pista.clave, { range: { offset: inicio, length: fin !== undefined ? fin - inicio + 1 : undefined } })
+            if (!objeto) return new Response('No encontrada', { status: 404 })
+            estado = 206
+            const total = objeto.size
+            const ultimo = fin !== undefined ? Math.min(fin, total - 1) : total - 1
+            cabeceras['Content-Range'] = `bytes ${inicio}-${ultimo}/${total}`
+            cabeceras['Content-Length'] = String(ultimo - inicio + 1)
+          } else {
+            objeto = await env.RADIO.get(pista.clave)
+            if (!objeto) return new Response('No encontrada', { status: 404 })
+            cabeceras['Content-Length'] = String(objeto.size)
+          }
+          return new Response(objeto.body, { status: estado, headers: cabeceras })
+        } catch (error) {
+          return new Response(error.message, { status: 500 })
+        }
+      }
+
+      if (url.pathname === '/api/radio/me-gusta' && request.method === 'POST') {
+        try {
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario) return { error: 'Necesitás una cuenta', codigo: 401 }
+            const existe = await db.collection('radioMeGusta').findOne({ usuarioId: usuario._id })
+            if (existe) {
+              await db.collection('radioMeGusta').deleteOne({ _id: existe._id })
+              return { meGusta: false }
+            }
+            await db.collection('radioMeGusta').insertOne({ usuarioId: usuario._id, creadaEn: new Date() })
+            return { meGusta: true }
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true, meGusta: resultado.meGusta })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname === '/api/admin/radio' && request.method === 'GET') {
+        try {
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario || !env.ADMIN_EMAIL || usuario.email !== env.ADMIN_EMAIL) return { error: 'No autorizado', codigo: 403 }
+            const lista = await db.collection('radioPistas').find({}).sort({ orden: 1, creadaEn: 1 }).toArray()
+            const totalMeGusta = await db.collection('radioMeGusta').countDocuments({})
+            return {
+              pistas: lista.map((x) => ({
+                id: x._id.toString(), titulo: x.titulo, duracion: x.duracion, fuente: x.fuente || ''
+              })),
+              totalMeGusta
+            }
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true, ...resultado })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname === '/api/admin/radio' && request.method === 'POST') {
+        try {
+          const formulario = await request.formData()
+          const archivo = formulario.get('archivo')
+          const titulo = (formulario.get('titulo') || '').trim()
+          const fuente = (formulario.get('fuente') || '').trim()
+          const duracion = Number(formulario.get('duracion'))
+          if (!archivo || !titulo || !duracion) return Response.json({ ok: false, error: 'Faltan archivo, título o duración' }, { status: 400 })
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario || !env.ADMIN_EMAIL || usuario.email !== env.ADMIN_EMAIL) return { error: 'No autorizado', codigo: 403 }
+            const clave = `${Date.now()}-${archivo.name.replace(/[^A-Za-z0-9._-]/g, '_')}`
+            await env.RADIO.put(clave, archivo.stream(), { httpMetadata: { contentType: archivo.type || 'audio/mpeg' } })
+            await db.collection('radioPistas').insertOne({
+              titulo, fuente, duracion, clave, tipo: archivo.type || 'audio/mpeg', creadaEn: new Date()
+            })
+            return {}
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+
+      if (url.pathname === '/api/admin/radio/orden' && request.method === 'POST') {
+        try {
+          const datos = await request.json()
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario || !env.ADMIN_EMAIL || usuario.email !== env.ADMIN_EMAIL) return { error: 'No autorizado', codigo: 403 }
+            const ids = Array.isArray(datos.ids) ? datos.ids : []
+            for (let i = 0; i < ids.length; i++) {
+              await db.collection('radioPistas').updateOne({ _id: new ObjectId(ids[i]) }, { $set: { orden: i } })
+            }
+            return {}
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
+      if (url.pathname.startsWith('/api/admin/radio/') && request.method === 'POST') {
+        try {
+          const id = url.pathname.split('/')[4]
+          const resultado = await conBase(env, async (db) => {
+            const usuario = await usuarioDePedido(db, request)
+            if (!usuario || !env.ADMIN_EMAIL || usuario.email !== env.ADMIN_EMAIL) return { error: 'No autorizado', codigo: 403 }
+            const pista = await db.collection('radioPistas').findOne({ _id: new ObjectId(id) })
+            if (!pista) return { error: 'Pista no encontrada', codigo: 404 }
+            await env.RADIO.delete(pista.clave)
+            await db.collection('radioPistas').deleteOne({ _id: pista._id })
+            return {}
+          })
+          if (resultado.error) return Response.json({ ok: false, error: resultado.error }, { status: resultado.codigo })
+          return Response.json({ ok: true })
+        } catch (error) {
+          return Response.json({ ok: false, error: error.message }, { status: 500 })
+        }
+      }
+
       if (url.pathname === '/api/voces' && request.method === 'GET') {
         try {
           const voces = await conBase(env, async (db) => {
